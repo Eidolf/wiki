@@ -2,7 +2,7 @@
 title: Net-App CLI
 description: Nützliche Befehle um Net-App Speicher über die Command Line zu verwalten
 published: true
-date: 2026-01-26T14:59:36.919Z
+date: 2026-12-03T12:39:15.523Z
 tags: net-app, speicher, storage, cli
 editor: markdown
 dateCreated: 2025-09-15T08:14:47.149Z
@@ -19,6 +19,15 @@ dateCreated: 2025-09-15T08:14:47.149Z
 `vol show -vserver freigaben1`
 
 # Aktionen
+## Lizenzen Eintragen und auslesen
+> Getestet bei Version 9.8P21, kann bei neueren Versionen anders sein.
+{.is-info}
+
+Auslesen: `system license show`
+Setzen: `system license add -license-code <Lizenzschlüssel>`
+
+Prüfen für welchen Node der Key gedacht ist: `system node show -fields serialnumber`
+
 ## Speicher von VServern erweitern
 - Aufbau
 `vol size -vserver "vserver Name" -volume "Volume Name" +"Speichergröße in MB,GB,TB"`
