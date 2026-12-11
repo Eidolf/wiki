@@ -1,0 +1,140 @@
+---
+title: Juniper-Switch
+description: Erstzugriff und Passwortwiederherstellung bei Juniper-Switches mit Junos OS
+published: true
+date: 2026-12-11T19:17:42.446Z
+tags: juniper, switch, junos, ex3400
+editor: markdown
+dateCreated: 2026-12-11T19:17:42.446Z
+---
+
+# Juniper-Switch
+
+Diese Seite beschreibt den Erstzugriff auf einen Juniper-EX-Switch mit Junos OS. Einzelheiten zum Bootmenü und zu den Schnittstellen können je nach Modell und Junos-Version abweichen; Besonderheiten des EX3400 sind entsprechend gekennzeichnet.
+
+> Nur an Geräten durchführen, für die eine Berechtigung vorliegt. Der Neustart unterbricht den Netzwerkverkehr. Bei einem Virtual Chassis oder einem produktiven Switch vorher Auswirkungen und Wartungsfenster prüfen.
+{.is-warning}
+
+# Konsole verbinden
+
+Beim **EX3400** befinden sich der RJ-45-Konsolenanschluss und der separate Ethernet-Managementanschluss auf der Rückseite. Nicht verwechseln: Der Konsolenanschluss ist seriell und wird nicht mit einer normalen Netzwerkkarte verbunden.
+
+1. Den Rechner mit einem passenden RJ-45-Konsolenkabel bzw. Rollover-Kabel und gegebenenfalls einem USB-Seriell-Adapter mit dem Konsolenanschluss verbinden.
+2. Im Terminalprogramm, zum Beispiel PuTTY, den passenden COM-Port bzw. das serielle Gerät auswählen.
+3. Die Verbindung mit **9600 Baud, 8 Datenbits, keiner Parität, 1 Stoppbit und keiner Flusskontrolle** öffnen.
+4. Enter drücken. Sollte keine Ausgabe erscheinen, Kabel, Adaptertreiber und Einstellungen prüfen.
+
+Der EX3400 hat zusätzlich vorne eine Mini-USB-B-Konsole. Laut Hersteller ist standardmäßig die RJ-45-Konsole aktiv; die Mini-USB-Konsole muss gegebenenfalls erst aktiviert werden. Für die Wiederherstellung daher vorzugsweise RJ-45 verwenden.
+
+# Root-Passwort über die Konsole zurücksetzen
+
+Dies ist eine **Passwortwiederherstellung**, kein Zurücksetzen auf Werkseinstellungen. Die vorhandene Konfiguration soll erhalten bleiben; sie kann jedoch weiterhin unbekannte Benutzer, Dienste und Netzwerkeinstellungen enthalten.
+
+> Den Factory-Reset-Knopf nicht für diese Anleitung verwenden. Falls die Konsole als `insecure` konfiguriert oder der Bootloader gesperrt wurde, kann die Wiederherstellung blockiert sein. Dann zunächst die Herstellerdokumentation und die Auswirkungen einer möglichen Neuinstallation oder eines Werksresets prüfen.
+{.is-warning}
+
+1. Konsolenverbindung vor dem Einschalten öffnen. Den Switch neu starten bzw. bei ausgeschaltetem Gerät einschalten.
+2. Beim Boot-Hinweis, dass die Leertaste die automatische Ausführung unterbricht, **Leertaste** drücken. Der Hersteller beschreibt für Switches den `loader>`-Prompt. Der genaue Hinweis und das Bootmenü können versionsabhängig sein.
+3. Am `loader>`-Prompt den Einzelbenutzermodus starten:
+
+    ```
+    boot -s
+    ```
+
+4. Bei der Abfrage nach dem Pfad zur Shell oder `recovery` Folgendes eingeben:
+
+    ```
+    recovery
+    ```
+
+    Warten, bis die Junos-CLI mit einem `>`-Prompt erscheint. Wird stattdessen ein Junos-Bootmenü angezeigt, der Herstelleranleitung für die jeweilige Version folgen; nicht die Wiederherstellung des gesamten Junos-Volumes auswählen.
+5. In den Konfigurationsmodus wechseln und ein neues Root-Passwort setzen:
+
+    ```
+    configure
+    set system root-authentication plain-text-password
+    ```
+
+    Das Passwort zweimal auf Aufforderung eingeben; es wird bei der Eingabe nicht angezeigt.
+6. Änderung übernehmen und anschließend den Recovery-Modus verlassen:
+
+    ```
+    commit
+    exit
+    exit
+    ```
+
+    `commit complete` abwarten und die anschließende Neustartfrage mit `y` bestätigen.
+7. Nach dem Neustart an der Konsole mit `root` und dem neuen Passwort anmelden. Bei einem Shell-Prompt `%` mit `cli` zur Junos-CLI wechseln.
+
+# Managementzugang einrichten
+
+Zunächst die Konsole verbunden lassen. Für die erste Einrichtung empfiehlt sich ein isoliertes Managementnetz oder eine direkte Verbindung zum PC. Keine unbekannte bestehende Konfiguration ungeprüft in ein produktives Netz einbinden.
+
+## Vorhandene Konfiguration prüfen
+
+In der Junos-CLI (`>`-Prompt):
+
+```
+show version
+show interfaces terse | match "me0|vme"
+show configuration interfaces me0 | display set
+show configuration interfaces vme | display set
+show configuration system services | display set
+```
+
+Beim EX3400 wird der rückseitige Managementport für Out-of-Band-Management genutzt. Das Managementinterface und eine eventuell bereits konfigurierte Adresse oder DHCP-Konfiguration prüfen. In der dokumentierten EX3400-Werkskonfiguration wird unter anderem `vme` mit DHCP verwendet; Konfiguration und Verhalten können je nach Version und Virtual-Chassis-Status abweichen.
+
+## Beispiel: Statische Managementadresse und SSH
+
+Das folgende Beispiel ist für einen **einzelnen EX3400** gedacht, bei dem `vme` für den Managementport verwendet wird und noch keine widersprüchliche Adress- oder DHCP-Konfiguration vorhanden ist. Bei bestehender Konfiguration zunächst deren Bedeutung klären; nicht blind löschen oder überschreiben.
+
+Beispiel: Switch `192.168.10.2/24`, direkt angeschlossener PC `192.168.10.10/24`. Beide Adressen müssen im verwendeten Netz frei sein. Für diese direkte Verbindung ist kein Gateway nötig.
+
+```
+configure exclusive
+set interfaces vme unit 0 family inet address 192.168.10.2/24
+set system services ssh
+set system login user switchadmin class super-user
+set system login user switchadmin authentication plain-text-password
+```
+
+Für `switchadmin` ein eigenes starkes Passwort zweimal eingeben. Danach vor dem Übernehmen die Änderungen kontrollieren:
+
+```
+show | compare
+commit check
+commit
+exit
+```
+
+Bei Fehlern nicht fortfahren, sondern die angezeigte Ursache prüfen. Die Konsole offen halten, den PC mit dem **Managementport** verbinden und vom PC aus testen:
+
+```
+ping 192.168.10.2
+ssh switchadmin@192.168.10.2
+```
+
+Beim ersten SSH-Zugriff den angezeigten Hostschlüssel über die Konsole überprüfen, bevor er akzeptiert wird. Für Zugriffe aus anderen Netzen ist zusätzlich eine passende Routing-Konfiguration erforderlich; dabei bestehende Routen und Management-Trennung beachten.
+
+## Weboberfläche J-Web
+
+J-Web ist abhängig von Modell, Junos-Version und installierten Paketen. Falls verfügbar, kann HTTPS über die Konsole aktiviert werden:
+
+```
+configure exclusive
+set system services web-management https system-generated-certificate
+show | compare
+commit check
+commit
+exit
+```
+
+Danach im Browser `https://192.168.10.2` öffnen und mit dem angelegten Benutzer anmelden. Ein automatisch erzeugtes Zertifikat wird vom Browser nicht automatisch als vertrauenswürdig eingestuft. Den Zugriff auf ein vertrauenswürdiges Managementnetz beschränken und später ein geeignetes Zertifikat verwenden. Falls der Befehl oder die Oberfläche nicht verfügbar ist, Modell, Version und J-Web-Paket anhand der Herstellerdokumentation prüfen; SSH bleibt die Alternative.
+
+# Quellen
+
+* [Juniper: Root-Passwort auf Switches wiederherstellen](https://networkingdocs.hpe.com/documentation/us/en/software/junos/user-access/topics/topic-map/recovering-root-password.html#id-troubleshooting-loss-of-the-root-password)
+* [Juniper: EX3400 an Konsole und Managementnetz anschließen](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-connecting-to-management-device.html)
+* [Juniper: EX3400-Gehäuse und Anschlüsse](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-chassis.html)
+* [Juniper: EX3400-Werkskonfiguration und Ersteinrichtung](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-configuring-junos-os.html)
