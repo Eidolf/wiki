@@ -33,22 +33,43 @@ Dies ist eine **Passwortwiederherstellung**, kein Zurücksetzen auf Werkseinstel
 > Den Factory-Reset-Knopf nicht für diese Anleitung verwenden. Falls die Konsole als `insecure` konfiguriert oder der Bootloader gesperrt wurde, kann die Wiederherstellung blockiert sein. Dann zunächst die Herstellerdokumentation und die Auswirkungen einer möglichen Neuinstallation oder eines Werksresets prüfen.
 {.is-warning}
 
-1. Konsolenverbindung vor dem Einschalten öffnen. Den Switch neu starten bzw. bei ausgeschaltetem Gerät einschalten.
-2. Beim Boot-Hinweis, dass die Leertaste die automatische Ausführung unterbricht, **Leertaste** drücken. Der Hersteller beschreibt für Switches den `loader>`-Prompt. Der genaue Hinweis und das Bootmenü können versionsabhängig sein.
-3. Am `loader>`-Prompt den Einzelbenutzermodus starten:
+Konsolenverbindung vor dem Einschalten öffnen. Den Switch neu starten bzw. bei ausgeschaltetem Gerät einschalten. Welche Variante zutrifft, ist am Boot-Hinweis und am angezeigten Menü zu erkennen.
+
+## Variante mit Junos Main Menu
+
+Diese Variante beschreibt Juniper für Junos mit aktualisiertem FreeBSD. Für den EX3400 ist diese Kernel-Variante laut Feature Explorer bereits ab Junos **15.1X53-D50** aufgeführt. Das ist keine allgemeine Grenze zwischen alten und neuen Bootmenüs: Modell und tatsächlich angezeigte Bootmeldungen sind entscheidend.
+
+1. Wenn beim Start `Autoboot ... (press Ctrl-C to interrupt)` erscheint, **Strg+C** drücken. Das Junos Main Menu erscheint.
+2. Im Hauptmenü **5** oder **M** für `[M]ore options` wählen.
+3. Im folgenden Menü **2** oder **C** für `Recovery mode - [C]LI` wählen.
+
+    > Nicht `Recover [J]unos volume` auswählen: Das ist eine andere Wiederherstellungsfunktion und nicht der Passwort-Reset.
+    {.is-warning}
+
+4. Falls zum sofortigen Booten aufgefordert wird, **Enter** drücken. Warten, bis die Junos-CLI mit einem `>`-Prompt erscheint. Anschließend unter **Passwort setzen** fortfahren.
+
+## Variante mit loader-Prompt
+
+Juniper beschreibt für Switches auch einen anderen Ablauf mit `loader>`-Prompt:
+
+1. Wenn der Boot-Hinweis zum Unterbrechen mit der **Leertaste** auffordert, diese drücken.
+2. Am `loader>`-Prompt den Einzelbenutzermodus starten:
 
     ```
     boot -s
     ```
 
-4. Bei der Abfrage nach dem Pfad zur Shell oder `recovery` Folgendes eingeben:
+3. Bei der Abfrage nach dem Pfad zur Shell oder `recovery` Folgendes eingeben:
 
     ```
     recovery
     ```
 
-    Warten, bis die Junos-CLI mit einem `>`-Prompt erscheint. Wird stattdessen ein Junos-Bootmenü angezeigt, der Herstelleranleitung für die jeweilige Version folgen; nicht die Wiederherstellung des gesamten Junos-Volumes auswählen.
-5. In den Konfigurationsmodus wechseln und ein neues Root-Passwort setzen:
+    Warten, bis die Junos-CLI mit einem `>`-Prompt erscheint. Anschließend unter **Passwort setzen** fortfahren.
+
+## Passwort setzen
+
+1. In der Recovery-CLI in den Konfigurationsmodus wechseln und ein neues Root-Passwort setzen:
 
     ```
     configure
@@ -56,16 +77,15 @@ Dies ist eine **Passwortwiederherstellung**, kein Zurücksetzen auf Werkseinstel
     ```
 
     Das Passwort zweimal auf Aufforderung eingeben; es wird bei der Eingabe nicht angezeigt.
-6. Änderung übernehmen und anschließend den Recovery-Modus verlassen:
+2. Die Änderung übernehmen:
 
     ```
     commit
-    exit
-    exit
     ```
 
-    `commit complete` abwarten und die anschließende Neustartfrage mit `y` bestätigen.
-7. Nach dem Neustart an der Konsole mit `root` und dem neuen Passwort anmelden. Bei einem Shell-Prompt `%` mit `cli` zur Junos-CLI wechseln.
+    `commit complete` abwarten. Bei einem Fehler die Meldung prüfen und nicht davon ausgehen, dass das Passwort gespeichert wurde.
+3. Bei der **loader-Variante** den Recovery-Modus mit zweimal `exit` verlassen und die Neustartfrage mit `y` bestätigen. Bei der **Main-Menu-Variante** mit `exit` zum `>`-Prompt zurückkehren und mit `request system reboot` normal neu starten; eine Rückfrage bestätigen.
+4. Nach dem Neustart an der Konsole mit `root` und dem neuen Passwort anmelden. Bei einem Shell-Prompt `%` mit `cli` zur Junos-CLI wechseln.
 
 # Managementzugang einrichten
 
@@ -135,6 +155,8 @@ Danach im Browser `https://192.168.10.2` öffnen und mit dem angelegten Benutzer
 # Quellen
 
 * [Juniper: Root-Passwort auf Switches wiederherstellen](https://networkingdocs.hpe.com/documentation/us/en/software/junos/user-access/topics/topic-map/recovering-root-password.html#id-troubleshooting-loss-of-the-root-password)
+* [Juniper: Root-Passwort bei aktualisiertem FreeBSD wiederherstellen](https://networkingdocs.hpe.com/documentation/us/en/software/junos/user-access/topics/topic-map/recovering-root-password.html#id-recovering-the-root-password-on-junos-os-with-upgraded-freebsd)
+* [Juniper Feature Explorer: Junos mit aktualisiertem FreeBSD](https://apps.juniper.net/feature-explorer/feature/6774)
 * [Juniper: EX3400 an Konsole und Managementnetz anschließen](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-connecting-to-management-device.html)
 * [Juniper: EX3400-Gehäuse und Anschlüsse](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-chassis.html)
 * [Juniper: EX3400-Werkskonfiguration und Ersteinrichtung](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-configuring-junos-os.html)
