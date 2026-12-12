@@ -150,6 +150,11 @@ Mit einem berechtigten Administratorkonto an der Konsole oder per SSH anmelden. 
 
 ```
 configure exclusive
+```
+
+Wenn die Sitzung bereits im Konfigurationsmodus (`[edit]` und `#`) ist, entfällt dieser Schritt. Das Passwort setzen:
+
+```
 set system login user switchadmin authentication plain-text-password
 ```
 
@@ -163,6 +168,14 @@ exit
 ```
 
 Der `commit` übernimmt alle ausstehenden Änderungen, nicht nur das Passwort. Das neue Passwort in einer zweiten Sitzung testen und die bestehende Verbindung oder Konsole bis dahin geöffnet lassen. Für einen anderen lokalen Benutzer den Namen entsprechend ersetzen.
+
+### Konfigurationsdatenbank gesperrt
+
+Meldet `configure exclusive`, dass eine andere Sitzung die Konfiguration gesperrt hat, bleibt die aktuelle Sitzung im Betriebsmodus (`>`). Dort funktioniert `set` nicht.
+
+Wenn die sperrende Sitzung die eigene Administratorsitzung ist, kann die Passwortänderung direkt dort im bereits geöffneten Konfigurationsmodus durchgeführt werden. Vor `commit` alle ausstehenden Änderungen prüfen: Sie werden gemeinsam übernommen.
+
+Alternativ die ausstehenden Änderungen in der sperrenden Sitzung zunächst prüfen und klären. Erst wenn keine Änderungen versehentlich verloren gehen, dort mit `exit` den Konfigurationsmodus verlassen und anschließend in der anderen Sitzung `configure exclusive` erneut ausführen. Die Sitzung eines anderen Administrators nicht ohne Absprache beenden.
 
 ## Doppelte Adresse oder DHCP-Konflikt
 
