@@ -281,7 +281,7 @@ Beim Auslesen der Autodiscover Config konnte man sehen das keine OAB URL angezei
 Die Lösung war das Offline Adressbuch über Web zu veröffentlichen. Bisher ist mir nie aufgefallen das diese Einstellung bei einem Exchange 2016 deaktiviert ist, evtl. war die Konfiguration davor schon manuell angepasst worden, jedenfalls dubios.
 
 1. Abfrage ob die Webveröffentlichung deaktiviert ist: `Get-OfflineAddressBook | fl name,*Distribution*`
-2. Setzen der Webveröffentlichung (wenn mehrere Adressbücher vorhanden sind dann davor namentlich angeben mit *-Identity*): `Get-OfflineAddressBook | Set-OfflineAddressBock -GlobalWebDistributionEnabled $true`
+2. Setzen der Webveröffentlichung (wenn mehrere Adressbücher vorhanden sind dann davor namentlich angeben mit *-Identity*): `Get-OfflineAddressBook | Set-OfflineAddressBook -GlobalWebDistributionEnabled $true`
 3. Prüfen ob es aktiviert wurde: `Get-OfflineAddressBook | fl name,*Distribution*`
 
 ### Quelle:

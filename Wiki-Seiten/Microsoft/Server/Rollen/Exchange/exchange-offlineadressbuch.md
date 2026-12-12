@@ -21,7 +21,7 @@ Get-OfflineAddressBook | Update-OfflineAddressBook -vb
 ## <span class="mw-headline" id="bkmrk-bestimmtes-offline-a-1">Bestimmtes Offline Adressbuch</span>
 
 ```
-Update-OfflineAdressBook -identity "Offline Adressbuch"
+Update-OfflineAddressBook -identity "Offline Adressbuch"
 ```
 
 # <span id="bkmrk--1"></span><span class="mw-headline" id="bkmrk-exchange-logging-inh-1">Exchange Logging Inhalt erhöhen</span>

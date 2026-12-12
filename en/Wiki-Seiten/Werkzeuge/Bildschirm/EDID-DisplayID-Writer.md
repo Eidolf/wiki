@@ -1,0 +1,12 @@
+---
+title: EDID - DisplayID Writer
+description: Can read and write monitor data
+published: true
+date: 2024-08-06T11:57:50.451Z
+tags: display, bildschirm, monitor, hex
+editor: markdown
+dateCreated: 2024-08-06T11:55:18.142Z
+---
+
+# Download
+https://www.monitortests.com/forum/Thread-EDID-DisplayID-Writer

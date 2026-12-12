@@ -2,8 +2,8 @@
 title: RDS - VDI
 description: Remote Services from Microsoft, Session Based or complete Desktop
 published: true
-date: 2026-08-26T19:06:28.550Z
-tags: rdp, vdi, rds, remote
+date: 2026-09-03T14:17:31.340Z
+tags: rdp, vdi, rds, remote, terminal
 editor: markdown
 dateCreated: 2026-08-26T18:59:19.204Z
 ---
@@ -24,3 +24,14 @@ Configure the Remote Desktop Session Host role  to use the local Remote Desktop 
     `$obj.GetSpecifiedLicenseServerList()`
 
 You should see the server name in the output.
+
+## Deleting an Entry
+If you entered the wrong server, you can either overwrite it or reset it with an empty entry.
+1. First create a variable
+`$leereListe = [string[]]@()`
+2. Then overwrite the entry with the empty list
+`$obj.SetSpecifiedLicenseServerList($leereListe)`
+# Install Mode for Multi-Session
+When software is installed for all users, the terminal server should be placed into install mode.
+
+The commands can be found here > [Enable install mode for software](/en/Wiki-Seiten/Microsoft/Allgemein/kommandokonsole-cmd)

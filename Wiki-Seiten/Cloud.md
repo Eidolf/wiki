@@ -15,4 +15,3 @@ dateCreated: 2026-01-16T16:55:42.895Z
 |-----------|----------------------------------|-----------------------|
 | Cloudflare| z. B. **DNS/Proxy‑Grundlagen**   | [Öffnen](./Cloud/Cloudflare)|
 | Github			| **Git Befehle für die Verwaltung** | [Öffnen](./Cloud/Github)|
-| Suno			| **Hilfen zur Suno Song Erstellung** | [Öffnen](./Cloud/Suno)|

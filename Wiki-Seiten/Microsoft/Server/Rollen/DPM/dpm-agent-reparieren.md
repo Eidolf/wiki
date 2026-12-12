@@ -18,7 +18,7 @@ dateCreated: 2023-12-31T14:31:23.740Z
     
       
     Beispiel: ```
-    SetDpmServer.exe –dpmServerName DPM01
+    SetDpmServer.exe -dpmServerName DPM01
     ```
 3. Falls nach einer Aktulisierung am Server immer noch ein Fehler auftritt, am Server folgenden Befehl in die DPM Shell eingeben 
     - Attach-ProductionServer.ps1 &lt;DPM server name&gt; &lt;production server name&gt; &lt;user name&gt; &lt;password&gt; &lt;domain&gt;

@@ -21,7 +21,7 @@ Gerätemanager &gt; Laufwerke &gt; Eigenschaften der HDD &gt; Richtlinien
 Es sollte "Schreibcache auf dem Gerät aktivieren" angehakt sein. Weiterhin muss auf **!eigenes Risiko!** dem Storage Space manuell vorgegeben werden das eine USV vorhanden ist.
 
 1. Administrative PowerShell öffnen
-2. `Set-StoragePool -FriendlyName StoragePoolName-IsPowerProtected $true`
+2. `Set-StoragePool -FriendlyName StoragePoolName -IsPowerProtected $true`
 
 Insgesamt verbessert sich dadurch die Leistung maximal auf das doppelte, leider ist der Wert immer noch nicht gut.
 

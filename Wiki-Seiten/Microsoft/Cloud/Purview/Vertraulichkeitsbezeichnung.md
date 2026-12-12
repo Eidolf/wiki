@@ -63,7 +63,8 @@ Damit Sensitivity Labels für Gruppen und Sites korrekt funktionieren, müssen s
 
 1. **Vergewissern Sie sich**, dass die Unterstützung für Gruppen & Sites aktiviert ist (siehe Schritt 1).
 2. **Synchronisation prüfen**:
-   - Öffnen Sie das [Microsoft Purview Compliance Portal   - Navigieren Sie zu **Information Protection → Labels**
+   - Öffnen Sie das [Microsoft Purview Compliance Portal](https://purview.microsoft.com/home)
+   - Navigieren Sie zu **Information Protection → Labels**
    - Prüfen Sie, ob die erstellten Labels unter dem Scope **Groups & Sites** sichtbar sind
 3. **PowerShell-Validierung (optional)**:
    - Mit dem `ExchangeOnlineManagement` Modul können Sie prüfen, ob Labels korrekt bereitgestellt wurden,

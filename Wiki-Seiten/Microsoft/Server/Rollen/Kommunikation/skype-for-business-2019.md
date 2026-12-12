@@ -30,7 +30,7 @@ Wie ich nachgelesen habe gibt es auch keine Möglichkeit es über einen Schalter
 Die Pfade in denen die Logs ungehemmt wachsen sind folgende
 
 - C:\\ProgramData\\Microsoft\\SF\\Log\\PerformanceCountersBinaryArchive
-- C:\\ProgramData\\Microsofth\\SF\\Log\\PerformanceCounters\_WindowsFabricPerfCounter
+- C:\\ProgramData\\Microsoft\\SF\\Log\\PerformanceCounters\_WindowsFabricPerfCounter
 
 Ein Script zum automatischen löschen über eine geplante Aufgabe ist im Link zu finden. Hieraus habe ich auch meine Informationen.  
 Ein Hinweis noch zum Script. Es ist ausschließlich als Function aufgebaut und man muss deshalb noch den Aufruf der Function selbst darunter schreiben.

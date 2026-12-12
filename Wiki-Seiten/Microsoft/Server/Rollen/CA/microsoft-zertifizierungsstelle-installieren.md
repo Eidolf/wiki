@@ -10,5 +10,5 @@ dateCreated: 2023-12-31T13:31:35.842Z
 
 # Microsoft Zertifizierungsstelle installieren
 
-[Root CA](/Wiki-Seiten/Microsoft/Server/Rollen/CA/root-ca-installieren")  
-[Enterprise CA](/Wiki-Seiten/Microsoft/Server/Rollen/CA/enterprise-ca-installieren")
+[Root CA](/Wiki-Seiten/Microsoft/Server/Rollen/CA/root-ca-installieren)  
+[Enterprise CA](/Wiki-Seiten/Microsoft/Server/Rollen/CA/enterprise-ca-installieren)

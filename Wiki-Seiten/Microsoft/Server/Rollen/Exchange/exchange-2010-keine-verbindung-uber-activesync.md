@@ -37,7 +37,7 @@ Grund für Gerätezugriffsstatus: Global
 <div class="vector-body" id="bkmrk-exchange-shell-%C3%B6ffne"><div class="mw-body-content mw-content-ltr" dir="ltr" lang="de"><div class="mw-parser-output">1. Exchange Shell öffnen
 2. Befehl " Get-ActiveSyncOrganizationSettings " eingeben
 3. Überprüfen ob " DefaultAccessLevel " auf **Block** steht
-4. Befehl " Set-ActiveSyncOrganizationSettings –DefaultAccessLevel Allow" eingeben
+4. Befehl " Set-ActiveSyncOrganizationSettings -DefaultAccessLevel Allow" eingeben
 5. Eventuell noch Mal mit " Get-ActiveSyncOrganizationSettings " überprüfen ob nun das " DefaultAccessLevel " auf **Allow** steht.
 
 </div></div></div>## <span class="mw-headline" id="bkmrk-quelle%3A-1">Quelle:</span>

@@ -1,0 +1,52 @@
+<!--
+title: Lync 2013
+description: 
+published: true
+date: 2023-12-10T10:28:07.673Z
+tags: lync, microsoft, kommunikation
+editor: ckeditor
+dateCreated: 2023-12-10T10:26:11.302Z
+-->
+
+<h2>Installation</h2>
+<h3><strong>Prerequisites</strong></h3>
+<ul>
+  <li>Domain member</li>
+  <li>Not a Core Server (user interface)</li>
+  <li>Silverlight (optional, but useful)</li>
+  <li>Roles and features<ul>
+      <li>Roles<ol>
+          <li>Internet Information Services (IIS)</li>
+        </ol>
+      </li>
+      <li>Features<ol>
+          <li>Static Content</li>
+          <li>Default Document</li>
+          <li>HTTP Errors</li>
+          <li>ASP.NET</li>
+          <li>.NET Extensibility</li>
+          <li>ISAPI Extensions (Internet Server API)</li>
+          <li>ISAPI Filters</li>
+          <li>HTTP Logging</li>
+          <li>Logging Tools</li>
+          <li>Tracing</li>
+          <li>Client Certificate Mapping Authentication</li>
+          <li>Windows Authentication, Request Filtering</li>
+          <li>Static Content Compression</li>
+          <li>IIS Management Console</li>
+          <li>IIS Management Scripts and Tools</li>
+        </ol>
+      </li>
+    </ul>
+  </li>
+</ul>
+<h2>Firewall Rules</h2>
+<h3><strong>Source:</strong></h3>
+<p><a href="http://jsilverdrake.blogspot.se/2012/04/publishing-lync-with-forefront-tmg-part_26.html">http://jsilverdrake.blogspot.se/2012/04/publishing-lync-with-forefront-tmg-part_26.html</a></p>
+<p>&nbsp;</p>
+<h2>DNS Settings</h2>
+<p>Here is a PowerShell script for querying all required DNS records: <a href="https://onedrive.live.com/?authkey=%21AEbcGCBo0OUyXMs&amp;id=803B0FB94DB8D132%21105&amp;cid=803B0FB94DB8D132#authkey=%21AEbcGCBo0OUyXMs&amp;id=803B0FB94DB8D132%21126&amp;cid=803B0FB94DB8D132">LyncDNSTesterTool1.00</a></p>
+<h2>Errors:</h2>
+<h3><strong>meet.xxx 404 Error</strong></h3>
+<p>It can happen that after updates, meet.fqdn is no longer reachable with the error "404 - File or directory not found".<br>Usually you only need to run the following command on the Lync server.</p>
+<p><code>Enable-CSComputer</code></p>

@@ -126,9 +126,9 @@ https://serverfault.com/questions/515833/how-to-remove-private-key-password-from
 Im Falle es gibt ein Zertifikat bei dem man nicht mehr weiß ob der private Schlüssel passend dazu ist kann man mit folgenden Befehlen einen Vergleich ausführen.  
 Alle ausgegebenen MD5 Hash Werte müssen übereinstimmen.
 
--   Zertifikat: `openssl x509 –noout –modulus –in Zertifikat.crt | openssl md5`
--   Schlüsseldatei: `openssl rsa –noout –modulus –in Schlüsseldatei.key | openssl md5`
--   Anforderungsdatei: `openssl req -noout –modulus –in Anforderungsdatei.csr | openssl md5`
+-   Zertifikat: `openssl x509 -noout -modulus -in Zertifikat.crt | openssl md5`
+-   Schlüsseldatei: `openssl rsa -noout -modulus -in Schlüsseldatei.key | openssl md5`
+-   Anforderungsdatei: `openssl req -noout -modulus -in Anforderungsdatei.csr | openssl md5`
 
 ### Quelle:
 
