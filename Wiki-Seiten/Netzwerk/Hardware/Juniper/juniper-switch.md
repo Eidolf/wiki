@@ -105,6 +105,13 @@ show configuration system services | display set
 
 Beim EX3400 wird der rückseitige Managementport für Out-of-Band-Management genutzt. Das Managementinterface und eine eventuell bereits konfigurierte Adresse oder DHCP-Konfiguration prüfen. In der dokumentierten EX3400-Werkskonfiguration wird unter anderem `vme` mit DHCP verwendet; Konfiguration und Verhalten können je nach Version und Virtual-Chassis-Status abweichen.
 
+## DHCP-Reservierung oder statische Adresse
+
+* **Statisch:** Adresse und Netzmaske werden am Switch eingetragen. Der Zugang benötigt für die Adressvergabe keinen DHCP-Server. Bei Änderungen des Managementnetzes müssen die Einstellungen am Switch angepasst werden; die Adresse im Adressplan dokumentieren und aus dem DHCP-Pool ausschließen.
+* **DHCP mit Reservierung:** Der DHCP-Server weist dem Switch anhand seiner Kennung dauerhaft dieselbe Adresse zu. Adressvergabe und Netzparameter lassen sich zentral verwalten; die Erreichbarkeit hängt jedoch unter anderem von der Verfügbarkeit und korrekten Konfiguration des DHCP-Dienstes und Managementnetzes ab. Die Kennung und Reservierung dokumentieren.
+
+Für einen selten geänderten Managementzugang, insbesondere bei direkter PC-Verbindung oder für die Fehlersuche, ist eine **statische Adresse** eine einfache Wahl. DHCP mit Reservierung ist sinnvoll, wenn das Managementnetz und der DHCP-Dienst zuverlässig betrieben und zentral verwaltet werden. In beiden Fällen die Konsole als Rückfallmöglichkeit behalten. Das folgende Beispiel verwendet eine statische Adresse.
+
 ## Beispiel: Statische Managementadresse und SSH
 
 Das folgende Beispiel ist für einen **einzelnen EX3400** gedacht, bei dem `vme` für den Managementport verwendet wird und noch keine widersprüchliche Adress- oder DHCP-Konfiguration vorhanden ist. Bei bestehender Konfiguration zunächst deren Bedeutung klären; nicht blind löschen oder überschreiben.
@@ -136,6 +143,52 @@ ssh switchadmin@192.168.10.2
 ```
 
 Beim ersten SSH-Zugriff den angezeigten Hostschlüssel über die Konsole überprüfen, bevor er akzeptiert wird. Für Zugriffe aus anderen Netzen ist zusätzlich eine passende Routing-Konfiguration erforderlich; dabei bestehende Routen und Management-Trennung beachten.
+
+## Passwort eines lokalen Benutzers ändern
+
+Mit einem berechtigten Administratorkonto an der Konsole oder per SSH anmelden. Für den oben angelegten Benutzer `switchadmin` in der Junos-CLI (`>`-Prompt) den Konfigurationsmodus öffnen:
+
+```
+configure exclusive
+set system login user switchadmin authentication plain-text-password
+```
+
+Das neue Passwort auf Aufforderung zweimal eingeben. Anschließend die Änderungen prüfen und übernehmen:
+
+```
+show | compare
+commit check
+commit
+exit
+```
+
+Der `commit` übernimmt alle ausstehenden Änderungen, nicht nur das Passwort. Das neue Passwort in einer zweiten Sitzung testen und die bestehende Verbindung oder Konsole bis dahin geöffnet lassen. Für einen anderen lokalen Benutzer den Namen entsprechend ersetzen.
+
+## Doppelte Adresse oder DHCP-Konflikt
+
+Eine ohne Präfix eingegebene IPv4-Adresse kann als `/32` erscheinen. Wird dieselbe Adresse danach mit `/24` gesetzt, ersetzt das den `/32`-Eintrag nicht automatisch. Beide Einträge können dann in der noch nicht übernommenen Konfiguration stehen.
+
+Im Konfigurationsmodus (`[edit]`) zunächst nur die betreffende Schnittstelle prüfen:
+
+```
+show interfaces vme unit 0 family inet | display inheritance
+```
+
+Wird dort zusätzlich zur gewünschten `/24`-Adresse ein unbeabsichtigter `/32`-Eintrag angezeigt, kann dieser gezielt entfernt werden. Die Adresse im folgenden Beispiel durch die tatsächlich falsch eingetragene Adresse ersetzen:
+
+```
+delete interfaces vme unit 0 family inet address 192.168.10.2/32
+```
+
+Bei einem Wechsel von DHCP auf eine statische Adresse die vorhandene `dhcp`-Konfiguration am selben Interface prüfen. Wenn sie direkt unter `interfaces vme unit 0 family inet` steht und DHCP dort nicht mehr benötigt wird, nur diesen Eintrag entfernen:
+
+```
+delete interfaces vme unit 0 family inet dhcp
+```
+
+`show | compare` zeigt nur Änderungen gegenüber der aktiven Konfiguration; ein unveränderter DHCP-Eintrag erscheint dort nicht. Falls DHCP aus einer Konfigurationsgruppe geerbt wird oder an anderer Stelle steht, dessen Herkunft und Auswirkungen zunächst prüfen und nicht blind Konfigurationsgruppen löschen.
+
+Danach mit `show | compare` und `commit check` erneut prüfen. Erst bei erfolgreicher Prüfung und nachdem alle angezeigten Änderungen verstanden wurden, mit `commit` übernehmen. Die Konsole bis zum erfolgreichen Zugriff verbunden lassen.
 
 ## Weboberfläche J-Web
 
