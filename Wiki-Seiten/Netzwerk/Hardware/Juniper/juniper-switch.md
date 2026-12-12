@@ -2,10 +2,10 @@
 title: Juniper-Switch
 description: Erstzugriff und Passwortwiederherstellung bei Juniper-Switches mit Junos OS
 published: true
-date: 2026-12-11T19:17:42.446Z
+date: 2026-12-12T11:34:25.060Z
 tags: juniper, switch, junos, ex3400
 editor: markdown
-dateCreated: 2026-12-11T19:17:42.446Z
+dateCreated: 2026-12-11T19:23:48.942Z
 ---
 
 # Juniper-Switch
@@ -43,7 +43,7 @@ Diese Variante beschreibt Juniper für Junos mit aktualisiertem FreeBSD. Für de
 2. Im Hauptmenü **5** oder **M** für `[M]ore options` wählen.
 3. Im folgenden Menü **2** oder **C** für `Recovery mode - [C]LI` wählen.
 
-    > Nicht `Recover [J]unos volume` auswählen: Das ist eine andere Wiederherstellungsfunktion und nicht der Passwort-Reset.
+> Nicht `Recover [J]unos volume` auswählen: Das ist eine andere Wiederherstellungsfunktion und nicht der Passwort-Reset.
     {.is-warning}
 
 4. Falls zum sofortigen Booten aufgefordert wird, **Enter** drücken. Warten, bis die Junos-CLI mit einem `>`-Prompt erscheint. Anschließend unter **Passwort setzen** fortfahren.
