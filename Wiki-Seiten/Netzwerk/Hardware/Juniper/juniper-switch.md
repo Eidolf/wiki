@@ -1,8 +1,8 @@
 ---
 title: Juniper-Switch
-description: Erstzugriff und Passwortwiederherstellung bei Juniper-Switches mit Junos OS
+description: Erstzugriff, Passwortwiederherstellung und CLI-Upgrade bei Juniper-Switches mit Junos OS
 published: true
-date: 2026-12-12T11:34:25.060Z
+date: 2026-12-13T02:15:47.004Z
 tags: juniper, switch, junos, ex3400
 editor: markdown
 dateCreated: 2026-12-11T19:23:48.942Z
@@ -10,7 +10,7 @@ dateCreated: 2026-12-11T19:23:48.942Z
 
 # Juniper-Switch
 
-Diese Seite beschreibt den Erstzugriff auf einen Juniper-EX-Switch mit Junos OS. Einzelheiten zum Bootmenü und zu den Schnittstellen können je nach Modell und Junos-Version abweichen; Besonderheiten des EX3400 sind entsprechend gekennzeichnet.
+Diese Seite beschreibt den Erstzugriff, die Passwortwiederherstellung und ein Software-Upgrade per CLI auf einem Juniper-EX-Switch mit Junos OS. Einzelheiten zum Bootmenü und zu den Schnittstellen können je nach Modell und Junos-Version abweichen; Besonderheiten des EX3400 sind entsprechend gekennzeichnet.
 
 > Nur an Geräten durchführen, für die eine Berechtigung vorliegt. Der Neustart unterbricht den Netzwerkverkehr. Bei einem Virtual Chassis oder einem produktiven Switch vorher Auswirkungen und Wartungsfenster prüfen.
 {.is-warning}
@@ -236,6 +236,107 @@ Modell, Junos-Version, installierte Pakete, Systemzeit und relevante Systemmeldu
 
 Wenn ein gezielter Dienstneustart oder eine erneute Aktivierung keinen Listener erzeugt, nicht wiederholt auf Verdacht ändern. Die Diagnoseausgaben für den Herstellersupport sichern und den unterstützten Junos- und J-Web-Softwarestand für das konkrete Modell prüfen. Keine generierten Web-Konfigurationen von Hand anlegen, Paketdateien verändern oder private Schlüssel ausgeben. SSH beziehungsweise die Konsole verbunden lassen.
 
+# Junos über SSH/CLI upgraden
+
+Für diesen Ablauf werden weder J-Web noch ein USB-Stick oder ein serielles Konsolenkabel benötigt. Das passende Installationspaket wird zunächst auf dem PC bereitgestellt und anschließend per SCP über die bestehende SSH-Verbindung übertragen. Der Switch selbst benötigt dafür keinen Internetzugang.
+
+> Der folgende Ablauf gilt für einen einzelnen EX-Switch mit einer Routing Engine. Ein Virtual Chassis mit mehreren Mitgliedern oder ein System mit zwei Routing Engines benötigt einen passenden eigenen Upgradeablauf. Ein Neustart unterbricht Netzwerkverkehr und SSH. Wartungsfenster, zuverlässige Stromversorgung und eine Rückfallmöglichkeit einplanen: Startet der Switch nicht mehr oder bleibt das Management unerreichbar, kann Zugriff vor Ort beziehungsweise über eine Konsole erforderlich sein.
+{.is-warning}
+
+## 1. Softwarestand und Voraussetzungen prüfen
+
+Mit einem berechtigten Administratorkonto per SSH anmelden. In den folgenden Beispielen die bereits verwendete Beispieladresse `192.168.10.2` und den Benutzer an die eigene Umgebung anpassen. Die Switch-Befehle werden im **Junos-Betriebsmodus (`>`)**, nicht in der Shell (`%`) oder im Konfigurationsmodus (`#`), ausgeführt:
+
+```
+show version | no-more
+show virtual-chassis | no-more
+show chassis routing-engine | no-more
+show system storage
+show system alarms
+show chassis alarms
+```
+
+Modell und aktuellen Junos-Stand notieren. Für das Zielrelease die Herstellerempfehlung, Release Notes, unterstützten Upgradepfad und modellspezifischen Voraussetzungen prüfen. Nicht beliebig viele Releases überspringen; benötigte Zwischenstände vorab festlegen und den Ablauf für jeden Schritt einschließlich Neustart und Prüfung wiederholen.
+
+Das für Modell und Architektur passende **Install Package** aus dem offiziellen Juniper-Downloadportal auf dem PC bereitstellen; gegebenenfalls ist ein berechtigtes Herstellerkonto erforderlich. Kein USB-Abbild, Install-Media-Paket oder J-Web-Application-Paket als Junos-Upgrade verwenden. `junos-paket.tgz` ist unten nur ein Platzhalter: In allen Befehlen den tatsächlichen heruntergeladenen Dateinamen verwenden.
+
+Beim **EX2300, EX3400 und EX4100** verlangt Juniper mindestens **620 MB freien Speicher vor dem Übertragen des Pakets nach `/var/tmp`**. Das betreffende Dateisystem mit `show system storage` prüfen. Bei Platzmangel zuerst benötigte Dateien und Logs extern sichern; `request system storage cleanup` nur nach Prüfung der zur Löschung vorgeschlagenen Dateien bestätigen. Nicht pauschal Verzeichnisse löschen. Vorhandene Alarme und ungeklärte Konfigurationsänderungen vor dem Upgrade klären.
+
+## 2. Konfiguration extern sichern
+
+Auf dem **Switch (`>`)** die aktive Konfiguration in eine Datei schreiben:
+
+```
+show configuration | save /var/tmp/config-before-upgrade.conf
+```
+
+Erfolg der Speicherung prüfen. Anschließend in einem **zweiten Terminal auf dem PC**, nicht innerhalb der SSH-Sitzung, die Datei herunterladen. Das Beispiel verwendet PowerShell mit OpenSSH:
+
+```
+scp -O switchadmin@192.168.10.2:/var/tmp/config-before-upgrade.conf ".\config-before-upgrade.conf"
+```
+
+Die lokale Sicherungsdatei auf Vollständigkeit prüfen und geschützt aufbewahren; sie kann sensible Konfigurationsdaten enthalten. Eine Sicherung nur auf dem Switch reicht nicht: Bei einem Upgrade kann `/var/tmp` geleert werden.
+
+`-O` ist ein großes O und erzwingt das klassische SCP-Protokoll. Aktuelle OpenSSH-Clients verwenden sonst standardmäßig SFTP, das am Switch möglicherweise nicht aktiviert ist. Meldet ein älterer Client eine unbekannte Option `-O`, denselben Befehl ohne diese Option verwenden. Passwörter nur auf Aufforderung eingeben, nicht in Befehle schreiben. SSH-Hostschlüssel prüfen; bei einer unerwarteten Änderung nicht die Prüfung deaktivieren oder den gespeicherten Schlüssel ungeprüft entfernen.
+
+## 3. Installationspaket übertragen und prüfen
+
+Im **PC-Terminal** in das Verzeichnis mit dem heruntergeladenen Paket wechseln und die Datei übertragen:
+
+```
+scp -O ".\junos-paket.tgz" switchadmin@192.168.10.2:/var/tmp/
+```
+
+Nur nach erfolgreicher Übertragung fortfahren. Auf dem **Switch (`>`)** Datei und SHA-256-Prüfsumme prüfen:
+
+```
+file list /var/tmp/junos-paket.tgz detail
+file checksum sha-256 /var/tmp/junos-paket.tgz
+```
+
+Die Prüfsumme muss mit der für genau dieses Paket im Herstellerportal veröffentlichten SHA-256-Prüfsumme übereinstimmen. Bei einer Abweichung nicht installieren, sondern die Datei erneut aus der vertrauenswürdigen Quelle beziehen und übertragen.
+
+## 4. Paket installieren
+
+Auf dem **Switch (`>`)**:
+
+```
+request system software add /var/tmp/junos-paket.tgz
+```
+
+Die Installation vollständig abwarten und die Ausgabe auf erfolgreiche Paket- und Konfigurationsprüfung sowie abgeschlossene Installation kontrollieren. Bei einer Fehlermeldung nicht mit einem Neustart fortfahren. Optionen wie `no-validate` oder `force-host` nicht pauschal hinzufügen; sie sind nur bei einer ausdrücklich dokumentierten Voraussetzung für das konkrete Modell und den Upgradepfad zu verwenden.
+
+Während der Installation nicht ausschalten, den Prozess nicht abbrechen und nicht parallel die Konfiguration verändern. Bricht SSH unerwartet ab, erneut verbinden und zunächst den Installationsstatus klären; den Installationsbefehl nicht blind wiederholen.
+
+## 5. Neustarten und Ergebnis prüfen
+
+Erst nach erfolgreich abgeschlossener Installation auf dem **Switch (`>`)**:
+
+```
+request system reboot
+```
+
+Eine Rückfrage bestätigen. Die SSH-Verbindung wird getrennt; mehrere Minuten für den vollständigen Start einplanen. Danach vom **PC-Terminal** erneut anmelden:
+
+```
+ssh switchadmin@192.168.10.2
+```
+
+Auf dem **Switch (`>`)**:
+
+```
+show version | no-more
+show system uptime
+show interfaces terse | no-more
+show system alarms
+show chassis alarms
+```
+
+Die angezeigte Junos-Version muss dem geplanten Ziel dieses Schritts entsprechen. Zusätzlich Managementzugang, wichtige Schnittstellen und tatsächlichen Netzwerkverkehr prüfen. Bei Abweichungen keinen weiteren Versionssprung durchführen; Meldungen sichern und Wiederherstellung beziehungsweise Downgrade anhand der modellspezifischen Herstelleranleitung planen. Nach erfolgreichem Abschluss die Konfiguration erneut extern sichern.
+
+Ein Junos-Upgrade garantiert keine Behebung eines J-Web-Fehlers. Falls das separate J-Web-Application-Paket genutzt wird, dessen Kompatibilität mit dem neuen Junos-Hauptrelease prüfen und gegebenenfalls die passende Version installieren; es ersetzt nicht das Junos-Installationspaket.
+
 # Quellen
 
 * [Juniper: Root-Passwort auf Switches wiederherstellen](https://networkingdocs.hpe.com/documentation/us/en/software/junos/user-access/topics/topic-map/recovering-root-password.html#id-troubleshooting-loss-of-the-root-password)
@@ -246,3 +347,8 @@ Wenn ein gezielter Dienstneustart oder eine erneute Aktivierung keinen Listener 
 * [Juniper: EX3400-Werkskonfiguration und Ersteinrichtung](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-configuring-junos-os.html)
 * [Juniper: HTTPS-Web-Management konfigurieren](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/https-edit-system.html)
 * [Juniper: Junos-Prozesse gezielt neu starten](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/restart.html)
+* [Juniper: Software auf EX-Switches installieren und upgraden](https://networkingdocs.hpe.com/documentation/us/en/software/junos/junos-install-upgrade/topics/topic-map/install-software-on-ex.html)
+* [Juniper: Empfohlene Junos-Releases prüfen (KB21476)](https://supportportal.juniper.net/s/article/Junos-Software-Versions-Suggested-Releases-to-Consider-and-Evaluate)
+* [Juniper: SHA-256-Prüfsumme einer Datei berechnen](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/file-checksum-sha-256.html)
+* [OpenSSH: SCP und die Option -O](https://man.openbsd.org/scp)
+* [Juniper: J-Web-Pakete und Release-Kompatibilität](https://networkingdocs.hpe.com/documentation/us/en/software/jweb-ex/jweb-ex-app-package-faq/jweb-ex-application-package/topics/concept/jweb-ex-app-package-faq.html)
