@@ -1,8 +1,8 @@
 ---
 title: Juniper-Switch
-description: Erstzugriff, Passwortwiederherstellung, VLANs, LAGs und CLI-Upgrade bei Juniper-Switches mit Junos OS
+description: Erstzugriff, DHCP/ZTP, Passwortwiederherstellung, VLANs, LAGs und CLI-Upgrade bei Juniper-Switches mit Junos OS
 published: true
-date: 2026-12-13T02:33:16.457Z
+date: 2026-12-13T10:45:05.372Z
 tags: juniper, switch, junos, ex3400
 editor: markdown
 dateCreated: 2026-12-11T19:23:48.942Z
@@ -105,6 +105,8 @@ show configuration system services | display set
 
 Beim EX3400 wird der rückseitige Managementport für Out-of-Band-Management genutzt. Das Managementinterface und eine eventuell bereits konfigurierte Adresse oder DHCP-Konfiguration prüfen. In der dokumentierten EX3400-Werkskonfiguration wird unter anderem `vme` mit DHCP verwendet; Konfiguration und Verhalten können je nach Version und Virtual-Chassis-Status abweichen.
 
+Zusätzlich kann ein DHCP-Client auf dem VLAN-Interface `irb.0` aktiv sein. Eine statische Managementadresse schaltet diesen nicht automatisch ab. Unerwartete weitere DHCP-Adressen oder Anfragen deshalb anhand des Abschnitts **Zusätzliche DHCP-Adressen und ZTP** untersuchen.
+
 ## DHCP-Reservierung oder statische Adresse
 
 * **Statisch:** Adresse und Netzmaske werden am Switch eingetragen. Der Zugang benötigt für die Adressvergabe keinen DHCP-Server. Bei Änderungen des Managementnetzes müssen die Einstellungen am Switch angepasst werden; die Adresse im Adressplan dokumentieren und aus dem DHCP-Pool ausschließen.
@@ -202,6 +204,131 @@ delete interfaces vme unit 0 family inet dhcp
 `show | compare` zeigt nur Änderungen gegenüber der aktiven Konfiguration; ein unveränderter DHCP-Eintrag erscheint dort nicht. Falls DHCP aus einer Konfigurationsgruppe geerbt wird oder an anderer Stelle steht, dessen Herkunft und Auswirkungen zunächst prüfen und nicht blind Konfigurationsgruppen löschen.
 
 Danach mit `show | compare` und `commit check` erneut prüfen. Erst bei erfolgreicher Prüfung und nachdem alle angezeigten Änderungen verstanden wurden, mit `commit` übernehmen. Die Konsole bis zum erfolgreichen Zugriff verbunden lassen.
+
+## Zusätzliche DHCP-Adressen und ZTP
+
+### Warum der Switch trotz Managementanschluss DHCP verwendet
+
+Eine DHCP-Lease-Liste allein beweist nicht, dass jeder physische Switchport eine eigene IP-Adresse besitzt. Zunächst unterscheiden:
+
+* **Layer-2-Ports:** Ein Port mit `family ethernet-switching` leitet VLAN-Verkehr weiter und benötigt dafür keine eigene IP-Adresse. DHCP-Anfragen angeschlossener PCs, VMs oder anderer Geräte können über diesen Port zum DHCP-Server gelangen; deren Leases gehören nicht dem Switch.
+* **Geroutete physische Ports:** Ist dagegen beispielsweise unter `ge-0/0/0 unit 0 family inet` ein DHCP-Client konfiguriert, kann dieses Interface tatsächlich eine eigene Adresse erhalten. Deshalb die aktuelle Interface-Konfiguration prüfen und nicht von einer allgemeinen Aussage über alle EX-Ports ausgehen.
+* **VLAN-Interface:** `irb.0` ist ein logisches Layer-3-Interface. In der dokumentierten EX3400-Werkskonfiguration ist VLAN 1 (`default`) mit `irb.0` verbunden und dort `family inet dhcp` konfiguriert. Damit kann der Switch zusätzlich über das normale LAN eine Adresse beziehen. Die Adresse gehört zu `irb.0`, nicht einzeln zu jeder Buchse im VLAN. Bei älteren Plattformen kann das entsprechende Interface `vlan.0` heißen.
+* **Managementinterface:** In derselben Werkskonfiguration besitzt auch `vme.0` einen DHCP-Client. `me0` beziehungsweise `vme` und das VLAN-Interface sind getrennt zu betrachten. Eine statische Adresse auf einem Interface entfernt keinen DHCP-Client auf einem anderen.
+* **Zero Touch Provisioning (ZTP):** `chassis auto-image-upgrade` aktiviert den automatischen Softwarebezug über DHCP. Das ist eine zusätzliche Funktion, nicht bloß die Vergabe einer Managementadresse. ZTP und die gewöhnlichen Interface-DHCP-Clients getrennt prüfen; das Abschalten von ZTP entfernt nicht automatisch alle DHCP-Clients.
+
+Ob ZTP aktiv ist, ergibt sich aus der tatsächlichen Konfiguration, nicht allein aus dem Modell oder einer Vermutung über den Auslieferungszustand. Juniper dokumentiert unterschiedliche Ergebnisse je nach Methode der Rückkehr zur Werkskonfiguration. Für diese Diagnose keinen Werksreset durchführen.
+
+### 1. Aktuelle Adressen, DHCP-Clients und ZTP prüfen
+
+Im **Betriebsmodus (`>`)**:
+
+```
+show interfaces terse | no-more
+show configuration interfaces | display inheritance | no-more
+show configuration vlans | display inheritance | no-more
+show configuration chassis | display inheritance | no-more
+show configuration | display set | match "dhcp|dhcp-client|auto-image-upgrade|l3-interface"
+show route 0.0.0.0/0
+show log messages | match "DHCP|dhcp|ZTP|ztp|AUTO_IMAGE|auto-image" | last 30
+```
+
+Die vollständige Interface-Konfiguration mit dem Kurzfilter vergleichen: Der Filter zeigt nur passende Zeilen und ist keine vollständige Diagnose. Insbesondere geerbte Einstellungen aus `apply-groups` oder Interface-Ranges anhand von `display inheritance` verfolgen. Auch prüfen, ob ein Client deaktiviert ist oder zu einer anderen Routing-Instanz gehört.
+
+Für jede unerwartete Adresse festhalten:
+
+* Auf welchem logischen Interface zeigt `show interfaces terse` die Adresse tatsächlich an?
+* Ist dort ein DHCP-Client oder eine statische Adresse konfiguriert?
+* Zu welchem VLAN gehört ein `irb`-/`vlan`-Interface über `l3-interface`?
+* Stimmen MAC-Adresse beziehungsweise Client-Kennung und Zeitstempel der DHCP-Lease mit dem Switch überein, oder gehört der Eintrag zu einem angeschlossenen Gerät beziehungsweise einer alten Lease?
+
+Bei Bedarf die MAC-Adresse einer konkreten Schnittstelle prüfen; den Beispielport durch den tatsächlich betroffenen Port ersetzen:
+
+```
+show interfaces ge-0/0/0 extensive | no-more
+```
+
+Sofern die Plattform und Junos-Version den Befehl bereitstellen, können zusätzlich die DHCP-Client-Bindings geprüft werden:
+
+```
+show dhcp client binding
+```
+
+Diese Befehlsfamilie ist nicht auf jeder EX-Version verfügbar. Eine unbekannte Kommandozeile oder eine leere Ausgabe beweist nicht, dass kein DHCP-Client aktiv ist. Dann die Interface-Konfiguration, tatsächlichen Adressen, Systemmeldungen und DHCP-Server-Protokolle verwenden. Vor dem Teilen von Ausgaben sensible Konfigurationsdaten und Log-Inhalte prüfen.
+
+### 2. Managementzugang erhalten und nur unnötige Funktionen entfernen
+
+Zuerst die Konfiguration extern sichern, wie unter **Junos über SSH/CLI upgraden – Konfiguration extern sichern** beschrieben. Die verwendete Managementadresse und den Zugriffsweg prüfen und eine zweite SSH-Verbindung zu dieser Adresse testen. Wenn der Zugang von DHCP abhängt, den betreffenden Client **beibehalten**, bis ein alternativer Zugang eingerichtet und erfolgreich getestet wurde.
+
+> Nicht pauschal DHCP auf `irb`, `vme`, `me0` oder allen gefundenen Interfaces löschen. DHCP kann absichtlich für Management oder andere Layer-3-Netze benötigt werden. Auch DHCP-Server, Relay und DHCP-Snooping sind andere Funktionen: Sie dürfen nicht allein wegen eines Treffers im Suchfilter entfernt werden. Durch DHCP gelernte Routen oder andere Netzparameter können für den bisherigen Zugriff wichtig sein.
+{.is-warning}
+
+Für einen manuell verwalteten Switch, der ausschließlich über den separaten Managementanschluss administriert werden soll, sind folgende **bedingte** Änderungen möglich. Zunächst in den Konfigurationsmodus wechseln:
+
+```
+configure exclusive
+show | compare
+```
+
+Bei ungeklärten ausstehenden Änderungen nicht fortfahren. Nur wenn `auto-image-upgrade` direkt unter `chassis` aktiv konfiguriert ist und ZTP nicht benötigt wird:
+
+```
+delete chassis auto-image-upgrade
+```
+
+Nur wenn auf `irb.0` direkt der folgende DHCP-Client konfiguriert ist und dieses Interface nicht für beabsichtigtes In-Band-Management oder einen benötigten Layer-3-Zugang verwendet wird:
+
+```
+delete interfaces irb unit 0 family inet dhcp
+```
+
+Bei einer anderen Unit, einem `vlan`-Interface oder einer abweichenden DHCP-Client-Syntax den exakt vorhandenen Eintrag verwenden, nicht zusätzlich alle denkbaren Varianten löschen. Ist die Einstellung geerbt, ihre Herkunft gezielt anpassen. Ein `delete` für einen nicht vorhandenen Eintrag ist keine erfolgreiche Ursachenbehebung.
+
+Die bestehende funktionierende Managementkonfiguration auf `vme` beziehungsweise `me0` unverändert lassen. Soll **dieses** Interface bewusst von DHCP auf statisch umgestellt werden, zunächst Adresse, Präfix und erforderliche Routen planen und den vorhandenen Client nach dem Ablauf unter **Doppelte Adresse oder DHCP-Konflikt** gezielt ersetzen. Eine DHCP-Reservierung ist weiterhin DHCP und muss nicht entfernt werden.
+
+VLAN 1, die Layer-2-Portzuweisungen und das gesamte `irb`-Interface nicht pauschal löschen. Das Entfernen eines unnötigen DHCP-Clients soll weder den normalen VLAN-Verkehr abschalten noch die DMZ-/LAG-Konfiguration verändern.
+
+### 3. Kontrolliert übernehmen und Ergebnis nachweisen
+
+Den vollständigen Diff prüfen. Er darf nur die beabsichtigte ZTP-/Client-Änderung enthalten, keine unerwartete Entfernung des Managementzugangs oder anderer Dienste:
+
+```
+show | compare
+commit check
+commit confirmed 10
+exit
+```
+
+Bei einem Fehler nicht fortfahren. Für diese Konfigurationsänderungen ist normalerweise kein Neustart erforderlich. Während der zehnminütigen Testphase keinen weiteren `commit` oder `commit check` ausführen, bevor die Tests erfolgreich sind; damit könnte der bestätigungspflichtige Commit bereits bestätigt werden.
+
+Eine neue SSH-Sitzung über die **unveränderte Managementadresse** öffnen und im Betriebsmodus (`>`) prüfen:
+
+```
+show interfaces terse | no-more
+show configuration interfaces | display inheritance | no-more
+show configuration chassis | display inheritance | no-more
+show route 0.0.0.0/0
+show log messages | match "DHCP|dhcp|ZTP|ztp|AUTO_IMAGE|auto-image" | last 30
+```
+
+Prüfen, dass die geplanten Clients beziehungsweise ZTP-Einstellungen nicht mehr aktiv sind, der Managementzugang funktioniert und der gewünschte LAN-/DMZ-Verkehr unverändert läuft. Die aktuell angezeigten IP-Adressen müssen zur geplanten Konfiguration passen; beabsichtigte weitere Layer-3-Adressen sind kein Fehler.
+
+Im DHCP-Server kontrollieren, ob für den **entfernten Client** neue Anfragen oder Erneuerungen eintreffen. Alte Leases können bis zum Ablauf sichtbar bleiben. Das ist allein kein Beweis für weiterhin aktives DHCP am Switch. Keine komplette Lease-Datenbank löschen; nötigenfalls erst nach Prüfung gezielt alte Einträge serverseitig bereinigen. Gewolltes Management-DHCP und DHCP-Verkehr angeschlossener Endgeräte bleiben zulässig.
+
+Erst nach erfolgreichen Tests bestätigen; beim erneuten Eintritt müssen keine neuen Änderungen ausstehen:
+
+```
+configure exclusive
+show | compare
+commit
+exit
+```
+
+Scheitert ein Test oder geht der Zugang verloren, nicht bestätigen und den automatischen Rückrollvorgang abwarten. Danach erneut verbinden und die Ursache klären. Abschließend die funktionierende Konfiguration extern sichern.
+
+### Wenn weiterhin mehrere Leases erscheinen
+
+Aktuelle DHCP-Server-Zeitstempel, Client-Kennungen und tatsächliche Interface-Adressen erneut vergleichen. Eine ältere Lease, eine Anfrage eines Endgeräts, ein weiterhin beabsichtigter Managementclient oder eine geerbte Konfiguration benötigen jeweils eine andere Behandlung. Erst wenn neue Anfragen eindeutig dem Switch zugeordnet sind, weitere gezielte Diagnose durchführen; weder einen Defekt noch „eine IP pro Port“ allein aus der Lease-Anzeige ableiten.
 
 ## Weboberfläche J-Web
 
@@ -555,3 +682,5 @@ Ein Junos-Upgrade garantiert keine Behebung eines J-Web-Fehlers. Falls das separ
 * [Microsoft: SET und Ablösung von LBFO unter Hyper-V](https://techcommunity.microsoft.com/blog/networkingblog/teaming-in-azure-stack-hci/1070642)
 * [Microsoft: VLAN-Einstellungen virtueller Hyper-V-Netzwerkadapter](https://learn.microsoft.com/en-us/powershell/module/hyper-v/set-vmnetworkadaptervlan)
 * [Juniper: Commit und automatische Rücknahme mit commit confirmed](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/commit.html)
+* [Juniper: Automatischen Softwarebezug mit ZTP konfigurieren](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/auto-image-upgrade-edit-chassis.html)
+* [Juniper: DHCP-Client-Bindings anzeigen (plattformabhängige Befehlsreferenz)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-dhcp-client-binding-srx.html)

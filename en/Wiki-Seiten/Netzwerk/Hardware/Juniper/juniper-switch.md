@@ -1,8 +1,8 @@
 ---
 title: Juniper Switch
-description: Initial access, password recovery, VLANs, LAGs, and CLI upgrades on Juniper switches running Junos OS
+description: Initial access, DHCP/ZTP, password recovery, VLANs, LAGs, and CLI upgrades on Juniper switches running Junos OS
 published: true
-date: 2026-12-13T02:33:16.457Z
+date: 2026-12-13T10:45:05.372Z
 tags: juniper, switch, junos, ex3400
 editor: markdown
 dateCreated: 2026-12-11T19:23:48.942Z
@@ -105,6 +105,8 @@ show configuration system services | display set
 
 On the EX3400, the rear management port is used for out-of-band management. Check the management interface and any already configured address or DHCP configuration. In the documented EX3400 factory configuration, `vme` with DHCP is used among other things; configuration and behavior may vary depending on the version and Virtual Chassis status.
 
+A DHCP client may also be active on the `irb.0` VLAN interface. A static management address does not automatically disable it. Investigate unexpected additional DHCP addresses or requests using the **Additional DHCP Addresses and ZTP** section.
+
 ## DHCP Reservation or Static Address
 
 * **Static:** Address and subnet mask are entered on the switch. Access does not require a DHCP server for address assignment. When changing the management network, the settings must be updated on the switch; document the address in the IP plan and exclude it from the DHCP pool.
@@ -202,6 +204,131 @@ delete interfaces vme unit 0 family inet dhcp
 `show | compare` only shows changes relative to the active configuration; an unchanged DHCP entry does not appear there. If DHCP is inherited from a configuration group or located elsewhere, first check its origin and impact and do not blindly delete configuration groups.
 
 Then check again with `show | compare` and `commit check`. Only after a successful check and once all displayed changes are understood, apply with `commit`. Keep the console connected until access succeeds.
+
+## Additional DHCP Addresses and ZTP
+
+### Why the Switch Uses DHCP Despite Its Management Connection
+
+A DHCP lease list alone does not prove that every physical switchport has its own IP address. First distinguish:
+
+* **Layer 2 ports:** A port with `family ethernet-switching` forwards VLAN traffic and does not need its own IP address for this. DHCP requests from connected PCs, VMs, or other devices may reach the DHCP server through this port; their leases do not belong to the switch.
+* **Routed physical ports:** Conversely, if a DHCP client is configured under, for example, `ge-0/0/0 unit 0 family inet`, that interface can actually obtain its own address. Therefore, check the current interface configuration rather than relying on a blanket statement about all EX ports.
+* **VLAN interface:** `irb.0` is a logical Layer 3 interface. In the documented EX3400 factory configuration, VLAN 1 (`default`) is connected to `irb.0`, which has `family inet dhcp` configured. This allows the switch to obtain an additional address through the normal LAN. The address belongs to `irb.0`, not separately to every socket in the VLAN. On older platforms, the corresponding interface may be named `vlan.0`.
+* **Management interface:** In the same factory configuration, `vme.0` also has a DHCP client. Consider `me0` or `vme` separately from the VLAN interface. A static address on one interface does not remove a DHCP client on another.
+* **Zero Touch Provisioning (ZTP):** `chassis auto-image-upgrade` enables automatic software retrieval using DHCP. This is an additional feature, not merely management address assignment. Check ZTP and ordinary interface DHCP clients separately; disabling ZTP does not automatically remove all DHCP clients.
+
+Whether ZTP is active follows from the actual configuration, not just the model or an assumption about its initial state. Juniper documents different outcomes depending on the method used to return to factory configuration. Do not perform a factory reset for this diagnosis.
+
+### 1. Check Current Addresses, DHCP Clients, and ZTP
+
+In **operational mode (`>`)**:
+
+```
+show interfaces terse | no-more
+show configuration interfaces | display inheritance | no-more
+show configuration vlans | display inheritance | no-more
+show configuration chassis | display inheritance | no-more
+show configuration | display set | match "dhcp|dhcp-client|auto-image-upgrade|l3-interface"
+show route 0.0.0.0/0
+show log messages | match "DHCP|dhcp|ZTP|ztp|AUTO_IMAGE|auto-image" | last 30
+```
+
+Compare the complete interface configuration with the short filter: the filter shows only matching lines and is not a complete diagnosis. In particular, trace settings inherited through `apply-groups` or interface ranges using `display inheritance`. Also check whether a client is deactivated or belongs to another routing instance.
+
+For each unexpected address, record:
+
+* On which logical interface does `show interfaces terse` actually display the address?
+* Is a DHCP client or a static address configured there?
+* Which VLAN is connected to an `irb`/`vlan` interface through `l3-interface`?
+* Do the DHCP lease's MAC address or client identifier and timestamps match the switch, or does the entry belong to a connected device or an old lease?
+
+If needed, check a specific interface's MAC address; replace the example port with the port actually affected:
+
+```
+show interfaces ge-0/0/0 extensive | no-more
+```
+
+If the platform and Junos version provide the command, additionally check DHCP client bindings:
+
+```
+show dhcp client binding
+```
+
+This command family is not available on every EX version. An unknown command or empty output does not prove that no DHCP client is active. In that case, use the interface configuration, actual addresses, system messages, and DHCP server logs. Check outputs for sensitive configuration data and log contents before sharing.
+
+### 2. Preserve Management Access and Remove Only Unneeded Features
+
+First back up the configuration externally as described under **Upgrade Junos via SSH/CLI – Back Up the Configuration Externally**. Check the management address and access path in use, and test a second SSH connection to that address. If access depends on DHCP, **retain** the corresponding client until alternative access has been configured and successfully tested.
+
+> Do not indiscriminately delete DHCP on `irb`, `vme`, `me0`, or every interface found. DHCP may intentionally be required for management or other Layer 3 networks. DHCP servers, relay, and DHCP snooping are different functions too: do not remove them just because the search filter matches. Routes or other network parameters learned through DHCP may be important for existing access.
+{.is-warning}
+
+For a manually managed switch intended to be administered exclusively through the separate management connection, the following **conditional** changes are possible. First enter configuration mode:
+
+```
+configure exclusive
+show | compare
+```
+
+Do not proceed with unexplained pending changes. Only if `auto-image-upgrade` is configured as active directly under `chassis` and ZTP is not required:
+
+```
+delete chassis auto-image-upgrade
+```
+
+Only if the following DHCP client is configured directly on `irb.0` and that interface is not used for intentional in-band management or required Layer 3 access:
+
+```
+delete interfaces irb unit 0 family inet dhcp
+```
+
+For another unit, a `vlan` interface, or different DHCP client syntax, use the exact existing entry rather than additionally deleting every possible variant. If the setting is inherited, selectively adjust its source. A `delete` for a nonexistent entry is not a successful fix.
+
+Leave the existing working management configuration on `vme` or `me0` unchanged. If **that** interface is deliberately being changed from DHCP to static addressing, first plan the address, prefix, and required routes and selectively replace the existing client using the **Duplicate Address or DHCP Conflict** procedure. A DHCP reservation is still DHCP and does not need to be removed.
+
+Do not indiscriminately delete VLAN 1, Layer 2 port assignments, or the entire `irb` interface. Removing an unnecessary DHCP client should neither disable normal VLAN traffic nor change the DMZ/LAG configuration.
+
+### 3. Apply Safely and Demonstrate the Result
+
+Review the entire diff. It must contain only the intended ZTP/client change, with no unexpected removal of management access or other services:
+
+```
+show | compare
+commit check
+commit confirmed 10
+exit
+```
+
+Do not proceed if an error occurs. These configuration changes normally do not require a reboot. During the ten-minute testing period, do not run another `commit` or `commit check` before tests succeed; this could already confirm the pending confirmed commit.
+
+Open a new SSH session through the **unchanged management address** and check in operational mode (`>`):
+
+```
+show interfaces terse | no-more
+show configuration interfaces | display inheritance | no-more
+show configuration chassis | display inheritance | no-more
+show route 0.0.0.0/0
+show log messages | match "DHCP|dhcp|ZTP|ztp|AUTO_IMAGE|auto-image" | last 30
+```
+
+Check that the intended clients or ZTP settings are no longer active, management access works, and desired LAN/DMZ traffic remains unchanged. Currently displayed IP addresses must match the planned configuration; intentional additional Layer 3 addresses are not an error.
+
+On the DHCP server, check whether new requests or renewals arrive for the **removed client**. Old leases may remain visible until expiry. This alone does not prove DHCP is still active on the switch. Do not delete the entire lease database; if necessary, selectively clean up old entries server-side only after checking. Intended management DHCP and DHCP traffic from connected endpoints remain permitted.
+
+Confirm only after successful tests; no new changes must be pending when entering configuration mode again:
+
+```
+configure exclusive
+show | compare
+commit
+exit
+```
+
+If a test fails or access is lost, do not confirm and wait for automatic rollback. Then reconnect and clarify the cause. Finally, back up the working configuration externally.
+
+### If Multiple Leases Still Appear
+
+Compare current DHCP server timestamps, client identifiers, and actual interface addresses again. An older lease, an endpoint's request, an intentionally retained management client, or inherited configuration each requires different handling. Perform further targeted diagnosis only once new requests are clearly attributed to the switch; do not infer a fault or "one IP per port" from the lease display alone.
 
 ## Web Interface J-Web
 
@@ -555,3 +682,5 @@ A Junos upgrade does not guarantee that a J-Web issue will be resolved. If the s
 * [Microsoft: SET and Replacing LBFO Beneath Hyper-V](https://techcommunity.microsoft.com/blog/networkingblog/teaming-in-azure-stack-hci/1070642)
 * [Microsoft: VLAN Settings for Virtual Hyper-V Network Adapters](https://learn.microsoft.com/en-us/powershell/module/hyper-v/set-vmnetworkadaptervlan)
 * [Juniper: Commit and Automatic Rollback with commit confirmed](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/commit.html)
+* [Juniper: Configuring Automatic Software Retrieval with ZTP](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/auto-image-upgrade-edit-chassis.html)
+* [Juniper: Displaying DHCP Client Bindings (Platform-Dependent Command Reference)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-dhcp-client-binding-srx.html)
