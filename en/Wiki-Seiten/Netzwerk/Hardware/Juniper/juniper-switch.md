@@ -258,7 +258,7 @@ This command family is not available on every EX version. An unknown command or 
 
 ### 2. Preserve Management Access and Remove Only Unneeded Features
 
-First back up the configuration externally as described under **Upgrade Junos via SSH/CLI – Back Up the Configuration Externally**. Check the management address and access path in use, and test a second SSH connection to that address. If access depends on DHCP, **retain** the corresponding client until alternative access has been configured and successfully tested.
+First back up the configuration externally as described under [Upgrade Junos via SSH/CLI – Back Up the Configuration Externally](#2-back-up-the-configuration-externally). Check the management address and access path in use, and test a second SSH connection to that address. If access depends on DHCP, **retain** the corresponding client until alternative access has been configured and successfully tested.
 
 > Do not indiscriminately delete DHCP on `irb`, `vme`, `me0`, or every interface found. DHCP may intentionally be required for management or other Layer 3 networks. DHCP servers, relay, and DHCP snooping are different functions too: do not remove them just because the search filter matches. Routes or other network parameters learned through DHCP may be important for existing access.
 {.is-warning}
@@ -324,7 +324,7 @@ commit
 exit
 ```
 
-If a test fails or access is lost, do not confirm and wait for automatic rollback. Then reconnect and clarify the cause. Finally, back up the working configuration externally.
+If a test fails or access is lost, do not confirm and wait for automatic rollback. Then reconnect and clarify the cause. Finally, back up the working configuration [externally](#2-back-up-the-configuration-externally).
 
 ### If Multiple Leases Still Appear
 
@@ -382,7 +382,7 @@ Junos numbers ports starting at **0**. The mapping above means the first, ninth,
 
 ## Check Existing Configuration and Hyper-V Mode
 
-First back up the active configuration externally as described under **Upgrade Junos via SSH/CLI – Back Up the Configuration Externally**. Preferably use SSH through the separate management interface, not a port being reconfigured. In operational mode (`>`):
+First back up the active configuration externally as described under [Upgrade Junos via SSH/CLI – Back Up the Configuration Externally](#2-back-up-the-configuration-externally). Preferably use SSH through the separate management interface, not a port being reconfigured. In operational mode (`>`):
 
 ```
 show interfaces terse | no-more
@@ -556,7 +556,7 @@ commit
 exit
 ```
 
-Then back up the working configuration externally. Do not mistake a timer rollback for a successful commit.
+Then back up the working configuration [externally](#2-back-up-the-configuration-externally). Do not mistake a timer rollback for a successful commit.
 
 # Upgrade Junos via SSH/CLI
 
@@ -596,6 +596,8 @@ For a Junos upgrade, install the Junos package first, reboot, and verify the new
 For **EX2300, EX3400, and EX4100** switches, Juniper requires at least **620 MB of free storage before transferring the package to `/var/tmp`**. Check the relevant filesystem with `show system storage`. If space is insufficient, first save required files and logs externally; confirm `request system storage cleanup` only after reviewing the files proposed for deletion. Do not indiscriminately delete directories. Resolve existing alarms and unexplained configuration changes before upgrading.
 
 ## 2. Back Up the Configuration Externally
+
+The backup has two steps: first write the active configuration to a file on the switch, then copy that file to the PC. It is an external backup only after the local copy has been transferred successfully and checked.
 
 On the **switch (`>`)**, write the active configuration to a file:
 
@@ -666,7 +668,7 @@ show system alarms
 show chassis alarms
 ```
 
-The displayed Junos version must match the planned target for this step. Also check management access, important interfaces, and actual network traffic. If anything differs, do not proceed to another release; save the messages and plan recovery or a downgrade using the model-specific vendor instructions. After successful completion, back up the configuration externally again.
+The displayed Junos version must match the planned target for this step. Also check management access, important interfaces, and actual network traffic. If anything differs, do not proceed to another release; save the messages and plan recovery or a downgrade using the model-specific vendor instructions. After successful completion, back up the configuration [externally](#2-back-up-the-configuration-externally).
 
 A Junos upgrade does not guarantee that a J-Web issue will be resolved. The optional J-Web installation and version compatibility are described above under **Installation Packages, J-Web, and Download Access**.
 

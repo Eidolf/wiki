@@ -258,7 +258,7 @@ Diese Befehlsfamilie ist nicht auf jeder EX-Version verfügbar. Eine unbekannte 
 
 ### 2. Managementzugang erhalten und nur unnötige Funktionen entfernen
 
-Zuerst die Konfiguration extern sichern, wie unter **Junos über SSH/CLI upgraden – Konfiguration extern sichern** beschrieben. Die verwendete Managementadresse und den Zugriffsweg prüfen und eine zweite SSH-Verbindung zu dieser Adresse testen. Wenn der Zugang von DHCP abhängt, den betreffenden Client **beibehalten**, bis ein alternativer Zugang eingerichtet und erfolgreich getestet wurde.
+Zuerst die Konfiguration extern sichern, wie unter [Junos über SSH/CLI upgraden – Konfiguration extern sichern](#2-konfiguration-extern-sichern) beschrieben. Die verwendete Managementadresse und den Zugriffsweg prüfen und eine zweite SSH-Verbindung zu dieser Adresse testen. Wenn der Zugang von DHCP abhängt, den betreffenden Client **beibehalten**, bis ein alternativer Zugang eingerichtet und erfolgreich getestet wurde.
 
 > Nicht pauschal DHCP auf `irb`, `vme`, `me0` oder allen gefundenen Interfaces löschen. DHCP kann absichtlich für Management oder andere Layer-3-Netze benötigt werden. Auch DHCP-Server, Relay und DHCP-Snooping sind andere Funktionen: Sie dürfen nicht allein wegen eines Treffers im Suchfilter entfernt werden. Durch DHCP gelernte Routen oder andere Netzparameter können für den bisherigen Zugriff wichtig sein.
 {.is-warning}
@@ -324,7 +324,7 @@ commit
 exit
 ```
 
-Scheitert ein Test oder geht der Zugang verloren, nicht bestätigen und den automatischen Rückrollvorgang abwarten. Danach erneut verbinden und die Ursache klären. Abschließend die funktionierende Konfiguration extern sichern.
+Scheitert ein Test oder geht der Zugang verloren, nicht bestätigen und den automatischen Rückrollvorgang abwarten. Danach erneut verbinden und die Ursache klären. Abschließend die funktionierende Konfiguration [extern sichern](#2-konfiguration-extern-sichern).
 
 ### Wenn weiterhin mehrere Leases erscheinen
 
@@ -382,7 +382,7 @@ Junos zählt Ports ab **0**. Die Zuordnung oben meint die erste, neunte und zehn
 
 ## Vorhandene Konfiguration und Hyper-V-Modus prüfen
 
-Zuerst die aktive Konfiguration extern sichern, wie unter **Junos über SSH/CLI upgraden – Konfiguration extern sichern** beschrieben. Die SSH-Verbindung möglichst über das separate Managementinterface führen, nicht über einen umzubauenden Port. Im Betriebsmodus (`>`):
+Zuerst die aktive Konfiguration extern sichern, wie unter [Junos über SSH/CLI upgraden – Konfiguration extern sichern](#2-konfiguration-extern-sichern) beschrieben. Die SSH-Verbindung möglichst über das separate Managementinterface führen, nicht über einen umzubauenden Port. Im Betriebsmodus (`>`):
 
 ```
 show interfaces terse | no-more
@@ -556,7 +556,7 @@ commit
 exit
 ```
 
-Danach die funktionierende Konfiguration extern sichern. Einen Timer-Rückrollvorgang nicht mit einem erfolgreichen Commit verwechseln.
+Danach die funktionierende Konfiguration [extern sichern](#2-konfiguration-extern-sichern). Einen Timer-Rückrollvorgang nicht mit einem erfolgreichen Commit verwechseln.
 
 # Junos über SSH/CLI upgraden
 
@@ -596,6 +596,8 @@ Bei einem Junos-Upgrade zuerst das Junos-Installationspaket installieren, neu st
 Beim **EX2300, EX3400 und EX4100** verlangt Juniper mindestens **620 MB freien Speicher vor dem Übertragen des Pakets nach `/var/tmp`**. Das betreffende Dateisystem mit `show system storage` prüfen. Bei Platzmangel zuerst benötigte Dateien und Logs extern sichern; `request system storage cleanup` nur nach Prüfung der zur Löschung vorgeschlagenen Dateien bestätigen. Nicht pauschal Verzeichnisse löschen. Vorhandene Alarme und ungeklärte Konfigurationsänderungen vor dem Upgrade klären.
 
 ## 2. Konfiguration extern sichern
+
+Die Sicherung erfolgt in zwei Schritten: Zuerst wird die aktive Konfiguration auf dem Switch in eine Datei geschrieben, anschließend wird diese Datei auf den PC kopiert. Erst wenn die lokale Datei erfolgreich übertragen und geprüft wurde, liegt eine externe Sicherung vor.
 
 Auf dem **Switch (`>`)** die aktive Konfiguration in eine Datei schreiben:
 
@@ -666,7 +668,7 @@ show system alarms
 show chassis alarms
 ```
 
-Die angezeigte Junos-Version muss dem geplanten Ziel dieses Schritts entsprechen. Zusätzlich Managementzugang, wichtige Schnittstellen und tatsächlichen Netzwerkverkehr prüfen. Bei Abweichungen keinen weiteren Versionssprung durchführen; Meldungen sichern und Wiederherstellung beziehungsweise Downgrade anhand der modellspezifischen Herstelleranleitung planen. Nach erfolgreichem Abschluss die Konfiguration erneut extern sichern.
+Die angezeigte Junos-Version muss dem geplanten Ziel dieses Schritts entsprechen. Zusätzlich Managementzugang, wichtige Schnittstellen und tatsächlichen Netzwerkverkehr prüfen. Bei Abweichungen keinen weiteren Versionssprung durchführen; Meldungen sichern und Wiederherstellung beziehungsweise Downgrade anhand der modellspezifischen Herstelleranleitung planen. Nach erfolgreichem Abschluss die Konfiguration erneut [extern sichern](#2-konfiguration-extern-sichern).
 
 Ein Junos-Upgrade garantiert keine Behebung eines J-Web-Fehlers. Die optionale J-Web-Installation und Versionskompatibilität sind oben unter **Installationspakete, J-Web und Downloadzugang** beschrieben.
 
