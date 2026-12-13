@@ -2,7 +2,7 @@
 title: Juniper-Switch
 description: Erstzugriff, DHCP/ZTP, Passwortwiederherstellung, VLANs, LAGs und CLI-Upgrade bei Juniper-Switches mit Junos OS
 published: true
-date: 2026-12-13T10:45:05.372Z
+date: 2026-12-13T12:35:49.661Z
 tags: juniper, switch, junos, ex3400
 editor: markdown
 dateCreated: 2026-12-11T19:23:48.942Z
@@ -258,7 +258,7 @@ Diese Befehlsfamilie ist nicht auf jeder EX-Version verfügbar. Eine unbekannte 
 
 ### 2. Managementzugang erhalten und nur unnötige Funktionen entfernen
 
-Zuerst die Konfiguration extern sichern, wie unter [Junos über SSH/CLI upgraden – Konfiguration extern sichern](#2-konfiguration-extern-sichern) beschrieben. Die verwendete Managementadresse und den Zugriffsweg prüfen und eine zweite SSH-Verbindung zu dieser Adresse testen. Wenn der Zugang von DHCP abhängt, den betreffenden Client **beibehalten**, bis ein alternativer Zugang eingerichtet und erfolgreich getestet wurde.
+Zuerst die Konfiguration extern sichern, wie unter [Junos über SSH/CLI upgraden – Konfiguration extern sichern](https://wiki.eidolf.de/de/Wiki-Seiten/Netzwerk/Hardware/Juniper/juniper-switch#h-2-konfiguration-extern-sichern) beschrieben. Die verwendete Managementadresse und den Zugriffsweg prüfen und eine zweite SSH-Verbindung zu dieser Adresse testen. Wenn der Zugang von DHCP abhängt, den betreffenden Client **beibehalten**, bis ein alternativer Zugang eingerichtet und erfolgreich getestet wurde.
 
 > Nicht pauschal DHCP auf `irb`, `vme`, `me0` oder allen gefundenen Interfaces löschen. DHCP kann absichtlich für Management oder andere Layer-3-Netze benötigt werden. Auch DHCP-Server, Relay und DHCP-Snooping sind andere Funktionen: Sie dürfen nicht allein wegen eines Treffers im Suchfilter entfernt werden. Durch DHCP gelernte Routen oder andere Netzparameter können für den bisherigen Zugriff wichtig sein.
 {.is-warning}
@@ -382,7 +382,7 @@ Junos zählt Ports ab **0**. Die Zuordnung oben meint die erste, neunte und zehn
 
 ## Vorhandene Konfiguration und Hyper-V-Modus prüfen
 
-Zuerst die aktive Konfiguration extern sichern, wie unter [Junos über SSH/CLI upgraden – Konfiguration extern sichern](#2-konfiguration-extern-sichern) beschrieben. Die SSH-Verbindung möglichst über das separate Managementinterface führen, nicht über einen umzubauenden Port. Im Betriebsmodus (`>`):
+Zuerst die aktive Konfiguration extern sichern, wie unter [Junos über SSH/CLI upgraden – Konfiguration extern sichern](https://wiki.eidolf.de/de/Wiki-Seiten/Netzwerk/Hardware/Juniper/juniper-switch#h-2-konfiguration-extern-sichern) beschrieben. Die SSH-Verbindung möglichst über das separate Managementinterface führen, nicht über einen umzubauenden Port. Im Betriebsmodus (`>`):
 
 ```
 show interfaces terse | no-more
