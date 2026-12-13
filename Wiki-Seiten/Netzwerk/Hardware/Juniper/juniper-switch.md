@@ -580,7 +580,18 @@ show chassis alarms
 
 Modell und aktuellen Junos-Stand notieren. Für das Zielrelease die Herstellerempfehlung, Release Notes, unterstützten Upgradepfad und modellspezifischen Voraussetzungen prüfen. Nicht beliebig viele Releases überspringen; benötigte Zwischenstände vorab festlegen und den Ablauf für jeden Schritt einschließlich Neustart und Prüfung wiederholen.
 
-Das für Modell und Architektur passende **Install Package** aus dem offiziellen Juniper-Downloadportal auf dem PC bereitstellen; gegebenenfalls ist ein berechtigtes Herstellerkonto erforderlich. Kein USB-Abbild, Install-Media-Paket oder J-Web-Application-Paket als Junos-Upgrade verwenden. `junos-paket.tgz` ist unten nur ein Platzhalter: In allen Befehlen den tatsächlichen heruntergeladenen Dateinamen verwenden.
+### Installationspakete, J-Web und Downloadzugang
+
+Im Downloadportal sind unter anderem **Junos**, **Junos SR** und **J-Web** auswählbar:
+
+* **Junos** und **Junos SR** sind Junos-OS-Installationsabbilder. `SR` steht für *Service Release* (zum Beispiel `22.4R3-S9`); es ist kein zusätzlich zum normalen Junos-Paket zu installierendes Paket. Für das Upgrade genau **ein** passendes **Install Package** auswählen: passend zum Switchmodell beziehungsweise zur Plattform und zum geplanten, unterstützten Zielrelease. Junos SR wird also anstelle eines anderen Junos-Zielstands gewählt, nicht zusätzlich dazu. Das USB-/Install-Media-Abbild ist nicht das Paket für den hier beschriebenen SCP-/CLI-Ablauf.
+* **J-Web** ist optional. Bei EX-Switches ab Junos `14.1X53-D10` ist das J-Web-Platform-Paket mit Junos enthalten und bietet grundlegende Funktionen. Nur wenn die vollständige J-Web-Oberfläche benötigt wird, zusätzlich das separate **J-Web Application Package** installieren. Ohne Bedarf an der vollständigen Weboberfläche ist dieses Paket nicht erforderlich.
+
+Bei einem Junos-Upgrade zuerst das Junos-Installationspaket installieren, neu starten und den neuen Stand prüfen. Das separat installierte J-Web Application Package wird dabei entfernt; falls benötigt, danach die zum neuen Junos-Hauptrelease passende Anwendung installieren. Für die Installation des J-Web-Pakets ist laut Juniper kein zusätzlicher Neustart nötig. Nicht jede J-Web-Zwischenversion muss installiert werden: Eine neuere Application-Version desselben Junos-Releases ersetzt die ältere. Vorher aber die Kompatibilitätstabelle und Release Notes prüfen; einzelne J-Web-Versionen können einen bestimmten Junos-Service-Release als Mindeststand voraussetzen. Das ist unabhängig vom Junos-Upgradepfad: Für Junos selbst weiterhin nur gemäß dem unterstützten Upgradepfad vorgehen und notwendige Zwischen-Releases nicht überspringen.
+
+**Downloadzugang:** Die Anzeige eines Pakets bedeutet nicht zwingend, dass es ohne Anmeldung beziehungsweise passende Berechtigung heruntergeladen werden kann. Juniper kann den Download an ein Supportkonto und eine Berechtigung für das registrierte Produkt beziehungsweise den Vertrag knüpfen; welche Voraussetzung gilt, hängt vom konkreten Produkt und Download ab. Wenn der Zugriff fehlt, den Juniper-Kontoadministrator beziehungsweise den Besitzer des Supportvertrags bitten, das Gerät/Konto zuzuordnen, oder mit Seriennummer und Kauf-/Vertragsnachweis beim Verkäufer, autorisierten Juniper-Partner oder Juniper Support die Berechtigung klären. Bei Bedarf dort erfragen, ob ein Supportvertrag erforderlich ist. Keine inoffiziellen Firmware-Spiegel oder fremde Konten verwenden; so lassen sich Herkunft, Integrität und Nutzungsberechtigung nicht zuverlässig sicherstellen.
+
+`junos-paket.tgz` ist unten nur ein Platzhalter: In allen Befehlen den tatsächlichen heruntergeladenen Dateinamen verwenden.
 
 Beim **EX2300, EX3400 und EX4100** verlangt Juniper mindestens **620 MB freien Speicher vor dem Übertragen des Pakets nach `/var/tmp`**. Das betreffende Dateisystem mit `show system storage` prüfen. Bei Platzmangel zuerst benötigte Dateien und Logs extern sichern; `request system storage cleanup` nur nach Prüfung der zur Löschung vorgeschlagenen Dateien bestätigen. Nicht pauschal Verzeichnisse löschen. Vorhandene Alarme und ungeklärte Konfigurationsänderungen vor dem Upgrade klären.
 
@@ -657,7 +668,7 @@ show chassis alarms
 
 Die angezeigte Junos-Version muss dem geplanten Ziel dieses Schritts entsprechen. Zusätzlich Managementzugang, wichtige Schnittstellen und tatsächlichen Netzwerkverkehr prüfen. Bei Abweichungen keinen weiteren Versionssprung durchführen; Meldungen sichern und Wiederherstellung beziehungsweise Downgrade anhand der modellspezifischen Herstelleranleitung planen. Nach erfolgreichem Abschluss die Konfiguration erneut extern sichern.
 
-Ein Junos-Upgrade garantiert keine Behebung eines J-Web-Fehlers. Falls das separate J-Web-Application-Paket genutzt wird, dessen Kompatibilität mit dem neuen Junos-Hauptrelease prüfen und gegebenenfalls die passende Version installieren; es ersetzt nicht das Junos-Installationspaket.
+Ein Junos-Upgrade garantiert keine Behebung eines J-Web-Fehlers. Die optionale J-Web-Installation und Versionskompatibilität sind oben unter **Installationspakete, J-Web und Downloadzugang** beschrieben.
 
 # Quellen
 
@@ -670,10 +681,13 @@ Ein Junos-Upgrade garantiert keine Behebung eines J-Web-Fehlers. Falls das separ
 * [Juniper: HTTPS-Web-Management konfigurieren](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/https-edit-system.html)
 * [Juniper: Junos-Prozesse gezielt neu starten](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/restart.html)
 * [Juniper: Software auf EX-Switches installieren und upgraden](https://networkingdocs.hpe.com/documentation/us/en/software/junos/junos-install-upgrade/topics/topic-map/install-software-on-ex.html)
+* [Juniper: Namen von Junos-OS-Installationspaketen](https://networkingdocs.hpe.com/documentation/us/en/software/junos/junos-install-upgrade/topics/topic-map/software-install-and-upgrade-overview.html#id-junos-os-installation-package-names)
 * [Juniper: Empfohlene Junos-Releases prüfen (KB21476)](https://supportportal.juniper.net/s/article/Junos-Software-Versions-Suggested-Releases-to-Consider-and-Evaluate)
 * [Juniper: SHA-256-Prüfsumme einer Datei berechnen](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/file-checksum-sha-256.html)
 * [OpenSSH: SCP und die Option -O](https://man.openbsd.org/scp)
 * [Juniper: J-Web-Pakete und Release-Kompatibilität](https://networkingdocs.hpe.com/documentation/us/en/software/jweb-ex/jweb-ex-app-package-faq/jweb-ex-application-package/topics/concept/jweb-ex-app-package-faq.html)
+* [Juniper: Software-Downloads](https://support.juniper.net/support/downloads/)
+* [Juniper: Support kontaktieren](https://support.juniper.net/support/requesting-support/)
 * [Juniper: Layer-2-Konfiguration mit ELS, Access- und Trunk-Ports](https://networkingdocs.hpe.com/documentation/us/en/software/junos/multicast-l2/topics/topic-map/layer-2-understanding.html)
 * [Juniper: Aggregated-Ethernet-Interfaces konfigurieren](https://networkingdocs.hpe.com/documentation/us/en/software/junos/interfaces-ethernet-switches/topics/topic-map/switches-interface-aggregated.html)
 * [Juniper: LACP für Switches](https://networkingdocs.hpe.com/documentation/us/en/software/junos/interfaces-ethernet-switches/topics/topic-map/aggregated-ethernet-lacp-switches.html)

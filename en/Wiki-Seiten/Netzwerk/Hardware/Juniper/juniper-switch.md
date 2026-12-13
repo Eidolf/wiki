@@ -580,7 +580,18 @@ show chassis alarms
 
 Record the model and current Junos version. For the target release, check the vendor recommendation, release notes, supported upgrade path, and model-specific prerequisites. Do not skip an arbitrary number of releases; identify any intermediate releases beforehand and repeat the procedure, including rebooting and verification, for each step.
 
-Obtain the **Install Package** matching the model and architecture from the official Juniper download portal on the PC; an authorized vendor account may be required. Do not use a USB image, Install Media package, or J-Web Application package as a Junos upgrade. `junos-paket.tgz` below is only a placeholder: use the actual downloaded filename in every command.
+### Installation Packages, J-Web, and Download Access
+
+The download portal offers options including **Junos**, **Junos SR**, and **J-Web**:
+
+* **Junos** and **Junos SR** are Junos OS installation images. `SR` means *Service Release* (for example, `22.4R3-S9`); it is not an additional package to install alongside the regular Junos package. Select exactly **one** matching **Install Package** for the switch model or platform and the planned, supported target release. Choose Junos SR instead of another Junos target when that is the recommended target, not in addition to it. The USB/Install Media image is not the package for the SCP/CLI procedure described here.
+* **J-Web** is optional. On EX switches running Junos `14.1X53-D10` or later, the J-Web Platform package is included with Junos and provides basic features. Install the separate **J-Web Application package** only if you need the full J-Web interface. If you do not need the full web interface, this package is not required.
+
+For a Junos upgrade, install the Junos package first, reboot, and verify the new release. The separately installed J-Web Application package is removed during the Junos upgrade; if you need it, install the application compatible with the new Junos major release afterward. Juniper says a separate reboot is not required after installing the J-Web package. You do not need to install every intermediate J-Web Application version: a later application version for the same Junos release supersedes the earlier one. First check the compatibility table and release notes, though; some J-Web versions require a particular minimum Junos service release. This is separate from the Junos OS upgrade path: for Junos itself, still follow the supported path and do not skip required intermediate releases.
+
+**Download access:** Seeing a package listed does not necessarily mean it can be downloaded without signing in or having the required entitlement. Juniper may restrict downloads based on the support account and entitlement for the registered product or contract; the exact requirement depends on the product and download. If access is blocked, ask the Juniper account administrator or support-contract owner to associate the device/account, or contact the seller, an authorized Juniper partner, or Juniper Support with the serial number and proof of purchase/contract to clarify eligibility. Ask them whether a support contract is required. Do not use unofficial firmware mirrors or someone else’s account; provenance, integrity, and usage rights cannot be reliably established that way.
+
+`junos-paket.tgz` below is only a placeholder: use the actual downloaded filename in every command.
 
 For **EX2300, EX3400, and EX4100** switches, Juniper requires at least **620 MB of free storage before transferring the package to `/var/tmp`**. Check the relevant filesystem with `show system storage`. If space is insufficient, first save required files and logs externally; confirm `request system storage cleanup` only after reviewing the files proposed for deletion. Do not indiscriminately delete directories. Resolve existing alarms and unexplained configuration changes before upgrading.
 
@@ -657,7 +668,7 @@ show chassis alarms
 
 The displayed Junos version must match the planned target for this step. Also check management access, important interfaces, and actual network traffic. If anything differs, do not proceed to another release; save the messages and plan recovery or a downgrade using the model-specific vendor instructions. After successful completion, back up the configuration externally again.
 
-A Junos upgrade does not guarantee that a J-Web issue will be resolved. If the separate J-Web Application package is used, check its compatibility with the new Junos major release and install the matching version if necessary; it does not replace the Junos installation package.
+A Junos upgrade does not guarantee that a J-Web issue will be resolved. The optional J-Web installation and version compatibility are described above under **Installation Packages, J-Web, and Download Access**.
 
 # Sources
 
@@ -670,10 +681,13 @@ A Junos upgrade does not guarantee that a J-Web issue will be resolved. If the s
 * [Juniper: Configuring HTTPS Web Management](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/https-edit-system.html)
 * [Juniper: Restarting Junos Processes](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/restart.html)
 * [Juniper: Installing and Upgrading Software on EX Switches](https://networkingdocs.hpe.com/documentation/us/en/software/junos/junos-install-upgrade/topics/topic-map/install-software-on-ex.html)
+* [Juniper: Junos OS Installation Package Names](https://networkingdocs.hpe.com/documentation/us/en/software/junos/junos-install-upgrade/topics/topic-map/software-install-and-upgrade-overview.html#id-junos-os-installation-package-names)
 * [Juniper: Suggested Junos Releases to Consider (KB21476)](https://supportportal.juniper.net/s/article/Junos-Software-Versions-Suggested-Releases-to-Consider-and-Evaluate)
 * [Juniper: Calculating a File's SHA-256 Checksum](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/file-checksum-sha-256.html)
 * [OpenSSH: SCP and the -O Option](https://man.openbsd.org/scp)
 * [Juniper: J-Web Packages and Release Compatibility](https://networkingdocs.hpe.com/documentation/us/en/software/jweb-ex/jweb-ex-app-package-faq/jweb-ex-application-package/topics/concept/jweb-ex-app-package-faq.html)
+* [Juniper: Software Downloads](https://support.juniper.net/support/downloads/)
+* [Juniper: Contact Support](https://support.juniper.net/support/requesting-support/)
 * [Juniper: Layer 2 Configuration with ELS, Access and Trunk Ports](https://networkingdocs.hpe.com/documentation/us/en/software/junos/multicast-l2/topics/topic-map/layer-2-understanding.html)
 * [Juniper: Configuring Aggregated Ethernet Interfaces](https://networkingdocs.hpe.com/documentation/us/en/software/junos/interfaces-ethernet-switches/topics/topic-map/switches-interface-aggregated.html)
 * [Juniper: LACP for Switches](https://networkingdocs.hpe.com/documentation/us/en/software/junos/interfaces-ethernet-switches/topics/topic-map/aggregated-ethernet-lacp-switches.html)
