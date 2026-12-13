@@ -218,6 +218,24 @@ exit
 
 Then open `https://192.168.10.2` in the browser and log in with the created user. An automatically generated certificate is not automatically trusted by the browser. Restrict access to a trusted management network and use a suitable certificate later. If the command or interface is not available, check the model, version, and J-Web package in the manufacturer documentation; SSH remains the alternative.
 
+### HTTPS Connection Is Refused
+
+In operational mode (`>`), check the active web configuration, including inherited settings, and listening connections:
+
+```
+show configuration system services web-management | display inheritance | no-more
+show system connections | match "LISTEN" | no-more
+show version | no-more
+show system uptime
+show log messages | match "web-management|httpd" | last 30
+```
+
+HTTPS uses port **443** by default unless another port is configured. If no appropriate listener exists on the configured port even though HTTPS is configured, that explains a refused connection. A browser certificate warning, by contrast, occurs only after a connection has been established. A visible process such as `httpd-gk` or a successful commit message alone does not confirm that HTTPS is reachable.
+
+Check the model, Junos version, installed packages, system time, and relevant system messages. Correct time is important for certificates; however, an incorrect clock alone does not prove the cause of a missing listener. Configure appropriate time synchronization for ongoing operation.
+
+If a targeted service restart or reactivation does not produce a listener, do not repeatedly make speculative changes. Save the diagnostic output for vendor support and check the supported Junos and J-Web software versions for the specific model. Do not manually create generated web configurations, modify package files, or disclose private keys. Keep SSH or the console connected.
+
 # Sources
 
 * [Juniper: Recovering Root Password on Switches](https://networkingdocs.hpe.com/documentation/us/en/software/junos/user-access/topics/topic-map/recovering-root-password.html#id-troubleshooting-loss-of-the-root-password)
@@ -226,3 +244,5 @@ Then open `https://192.168.10.2` in the browser and log in with the created user
 * [Juniper: Connect EX3400 to Console and Management Network](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-connecting-to-management-device.html)
 * [Juniper: EX3400 Chassis and Ports](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-chassis.html)
 * [Juniper: EX3400 Factory Configuration and Initial Setup](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-configuring-junos-os.html)
+* [Juniper: Configuring HTTPS Web Management](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/https-edit-system.html)
+* [Juniper: Restarting Junos Processes](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/restart.html)

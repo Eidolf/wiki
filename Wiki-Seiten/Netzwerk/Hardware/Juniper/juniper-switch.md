@@ -218,6 +218,24 @@ exit
 
 Danach im Browser `https://192.168.10.2` öffnen und mit dem angelegten Benutzer anmelden. Ein automatisch erzeugtes Zertifikat wird vom Browser nicht automatisch als vertrauenswürdig eingestuft. Den Zugriff auf ein vertrauenswürdiges Managementnetz beschränken und später ein geeignetes Zertifikat verwenden. Falls der Befehl oder die Oberfläche nicht verfügbar ist, Modell, Version und J-Web-Paket anhand der Herstellerdokumentation prüfen; SSH bleibt die Alternative.
 
+### HTTPS-Verbindung wird abgewiesen
+
+Im Betriebsmodus (`>`) die aktive Web-Konfiguration einschließlich geerbter Einstellungen und die lauschenden Verbindungen prüfen:
+
+```
+show configuration system services web-management | display inheritance | no-more
+show system connections | match "LISTEN" | no-more
+show version | no-more
+show system uptime
+show log messages | match "web-management|httpd" | last 30
+```
+
+HTTPS verwendet standardmäßig Port **443**, sofern kein anderer Port konfiguriert wurde. Fehlt für den verwendeten Port ein passender Listener, obwohl HTTPS konfiguriert ist, erklärt das eine abgewiesene Verbindung. Eine Browser-Zertifikatswarnung entsteht dagegen erst nach dem Verbindungsaufbau. Ein sichtbarer Prozess wie `httpd-gk` oder eine erfolgreiche Commit-Meldung allein bestätigt nicht, dass HTTPS erreichbar ist.
+
+Modell, Junos-Version, installierte Pakete, Systemzeit und relevante Systemmeldungen prüfen. Eine korrekte Uhrzeit ist für Zertifikate wichtig; eine falsche Uhrzeit allein beweist jedoch nicht die Ursache eines fehlenden Listeners. Für den dauerhaften Betrieb eine geeignete Zeitsynchronisation einrichten.
+
+Wenn ein gezielter Dienstneustart oder eine erneute Aktivierung keinen Listener erzeugt, nicht wiederholt auf Verdacht ändern. Die Diagnoseausgaben für den Herstellersupport sichern und den unterstützten Junos- und J-Web-Softwarestand für das konkrete Modell prüfen. Keine generierten Web-Konfigurationen von Hand anlegen, Paketdateien verändern oder private Schlüssel ausgeben. SSH beziehungsweise die Konsole verbunden lassen.
+
 # Quellen
 
 * [Juniper: Root-Passwort auf Switches wiederherstellen](https://networkingdocs.hpe.com/documentation/us/en/software/junos/user-access/topics/topic-map/recovering-root-password.html#id-troubleshooting-loss-of-the-root-password)
@@ -226,3 +244,5 @@ Danach im Browser `https://192.168.10.2` öffnen und mit dem angelegten Benutzer
 * [Juniper: EX3400 an Konsole und Managementnetz anschließen](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-connecting-to-management-device.html)
 * [Juniper: EX3400-Gehäuse und Anschlüsse](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-chassis.html)
 * [Juniper: EX3400-Werkskonfiguration und Ersteinrichtung](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-configuring-junos-os.html)
+* [Juniper: HTTPS-Web-Management konfigurieren](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/https-edit-system.html)
+* [Juniper: Junos-Prozesse gezielt neu starten](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/restart.html)
