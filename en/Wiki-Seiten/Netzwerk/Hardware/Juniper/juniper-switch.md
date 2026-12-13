@@ -1,8 +1,8 @@
 ---
 title: Juniper Switch
-description: Initial access, password recovery, and CLI upgrades on Juniper switches running Junos OS
+description: Initial access, password recovery, VLANs, LAGs, and CLI upgrades on Juniper switches running Junos OS
 published: true
-date: 2026-12-13T02:15:47.004Z
+date: 2026-12-13T02:33:16.457Z
 tags: juniper, switch, junos, ex3400
 editor: markdown
 dateCreated: 2026-12-11T19:23:48.942Z
@@ -10,7 +10,7 @@ dateCreated: 2026-12-11T19:23:48.942Z
 
 # Juniper Switch
 
-This page describes initial access, password recovery, and a software upgrade via CLI on a Juniper EX switch running Junos OS. Details of the boot menu and interfaces may vary depending on the model and Junos version; specifics for the EX3400 are marked accordingly.
+This page describes initial access, password recovery, VLANs and link aggregation, and a software upgrade via CLI on a Juniper EX switch running Junos OS. Details of the boot menu and interfaces may vary depending on the model and Junos version; specifics for the EX3400 are marked accordingly.
 
 > Only perform on devices for which you have authorization. Rebooting interrupts network traffic. For a Virtual Chassis or a production switch, check the impact and maintenance window beforehand.
 {.is-warning}
@@ -236,6 +236,201 @@ Check the model, Junos version, installed packages, system time, and relevant sy
 
 If a targeted service restart or reactivation does not produce a listener, do not repeatedly make speculative changes. Save the diagnostic output for vendor support and check the supported Junos and J-Web software versions for the specific model. Do not manually create generated web configurations, modify package files, or disclose private keys. Keep SSH or the console connected.
 
+# Configure VLANs and LAGs via CLI
+
+The following examples use the **EX3400 ELS syntax** (`interface-mode`, not `port-mode`) and do not require J-Web. An **access port** belongs to one VLAN and carries its data traffic untagged. A **trunk** transports multiple VLANs with 802.1Q tags. A **LAG** combines physical ports into a logical interface such as `ae0`; VLANs and access/trunk mode are then configured on `ae0.0`, not on the individual members.
+
+## Example Layout and Port Numbers
+
+The following layout is assumed for a single **EX3400-48T**:
+
+* **First socket:** `ge-0/0/0`, access VLAN 10 (`DMZ`), no membership in VLAN 1.
+* **Normal LAN sockets:** `ge-0/0/1` through `ge-0/0/7` and `ge-0/0/10` through `ge-0/0/47`, access VLAN 1 (`default`).
+* **Ninth and tenth sockets:** `ge-0/0/8` and `ge-0/0/9`, Hyper-V uplinks; either a LACP LAG or two independent trunks for SET.
+
+Junos numbers ports starting at **0**. The mapping above means the first, ninth, and tenth sockets of a layout previously numbered from 1. If the device panel already labels ports 9 and 10, these are not automatically `ge-0/0/8` and `ge-0/0/9`. Check cabling and interface identification before changing anything. In a Virtual Chassis, the first number in the interface name may also differ. SFP+ uplinks and the separate `vme` management interface are not part of the LAN port ranges.
+
+> VLAN 10 is a Layer 2 network for the DMZ/firewall connection here. No routing, NAT, or Internet access is configured. VLANs do not replace a firewall. "All VLANs" on the Hyper-V trunk includes the DMZ and VLANs added later; grant this access only to an appropriately trusted host.
+{.is-warning}
+
+## Check Existing Configuration and Hyper-V Mode
+
+First back up the active configuration externally as described under **Upgrade Junos via SSH/CLI – Back Up the Configuration Externally**. Preferably use SSH through the separate management interface, not a port being reconfigured. In operational mode (`>`):
+
+```
+show interfaces terse | no-more
+show configuration interfaces | display inheritance | no-more
+show configuration vlans | display set | no-more
+show configuration chassis aggregated-devices | display set
+show ethernet-switching interfaces | no-more
+show lacp interfaces
+```
+
+Check VLAN names, IDs, existing `ae` interfaces, interface ranges, and inherited settings. The examples assume VLAN 1 is named `default`, VLAN 10 can be created as `DMZ`, and `ae0` is unused. If these IDs already exist under other names, use those names; do not create a second VLAN definition with the same ID.
+
+On the **Hyper-V host**, in an administrative PowerShell, check the existing mode:
+
+```
+Get-VMSwitch | Format-List Name,SwitchType,EmbeddedTeamingEnabled
+Get-NetLbfoTeam | Format-Table Name,TeamingMode,LoadBalancingAlgorithm
+```
+
+* **SET (Switch Embedded Teaming)** is switch-independent: **no LAG and no LACP on the switch**. Use variant B. This also applies to a switch-independent LBFO team.
+* **LACP team:** use variant A only if the peer actually uses LACP and the Windows/Hyper-V version supports this teaming arrangement. LBFO beneath a Hyper-V vSwitch is deprecated and restricted or unsupported on newer versions; prefer SET for a new deployment.
+* A **static** team is not the same as LACP. Do not apply the LACP variant to a static team without checking.
+
+## Configure VLANs and Access Ports
+
+Enter configuration mode and first check for pending changes:
+
+```
+configure exclusive
+show | compare
+```
+
+Do not proceed with unexplained changes: a commit applies the entire candidate configuration. The following commands remain uncommitted initially; verification is performed together below.
+
+```
+set vlans default vlan-id 1
+set vlans DMZ vlan-id 10
+```
+
+Assign **only** VLAN 10 to the first port. If it already has directly configured VLAN membership, remove it after checking with `delete interfaces ge-0/0/0 unit 0 family ethernet-switching vlan members`. For inherited membership, first adjust the relevant range or group so this port no longer receives VLAN 1. Also check and selectively remove old trunk/native VLAN settings when changing mode.
+
+```
+set interfaces ge-0/0/0 description "DMZ-Firewall"
+set interfaces ge-0/0/0 unit 0 family ethernet-switching interface-mode access
+set interfaces ge-0/0/0 unit 0 family ethernet-switching vlan members DMZ
+```
+
+This corresponds to "native VLAN 10" for a device sending untagged frames; `native-vlan-id` is not required on the access port. The other end must also use an untagged connection to this network.
+
+An interface range can be used for normal LAN ports. **Apply only if these sockets are intended to be ordinary access ports**; do not overwrite existing server trunks, uplinks, or other VLAN assignments. First selectively remove conflicting direct or inherited VLAN memberships. In particular, an existing range covering all ports must exclude the DMZ and Hyper-V ports.
+
+```
+set interfaces interface-range LAN-ACCESS member-range ge-0/0/1 to ge-0/0/7
+set interfaces interface-range LAN-ACCESS member-range ge-0/0/10 to ge-0/0/47
+set interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching interface-mode access
+set interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan members default
+```
+
+For an individual socket, set the same `unit 0 family ethernet-switching` options directly under its interface name. An access port must not additionally receive `vlan members all`.
+
+## Variant A: Ninth and Tenth Sockets as a LACP LAG
+
+**Do not apply together with variant B.** Both cables must connect to the same logical LACP peer. Speed and MTU must match.
+
+At least one aggregate must be available for `ae0`:
+
+```
+set chassis aggregated-devices ethernet device-count 1
+```
+
+**Do not reduce this value to 1** if more aggregate interfaces are already provisioned. In that case, retain the higher existing value. For another `aeN`, the value must be at least `N + 1`.
+
+After checking, remove existing `unit 0` configuration from both member ports; it must not remain alongside the AE assignment. Run the two `delete` commands only for units that actually exist. Also remove inherited units from the responsible range or group. Do not accidentally delete a management address or other required configuration.
+
+```
+delete interfaces ge-0/0/8 unit 0
+delete interfaces ge-0/0/9 unit 0
+set interfaces ge-0/0/8 ether-options 802.3ad ae0
+set interfaces ge-0/0/9 ether-options 802.3ad ae0
+set interfaces ae0 description "Hyper-V-LACP"
+set interfaces ae0 aggregated-ether-options minimum-links 1
+set interfaces ae0 aggregated-ether-options lacp active
+set interfaces ae0 unit 0 family ethernet-switching interface-mode trunk
+set interfaces ae0 unit 0 family ethernet-switching vlan members all
+```
+
+`minimum-links 1` keeps the LAG operational if one member fails. The peer must have matching LACP configuration; an active link alone does not prove the LAG works. A single connection does not automatically use the sum of both link speeds.
+
+For a **different LAG used as an access connection**, set access mode and exactly one VLAN membership on the `ae` interface as well, analogous to the DMZ port. Do not configure physical LAG members as access ports or additionally switch the Hyper-V trunk to access mode.
+
+## Variant B: Hyper-V SET with Two Independent Trunks
+
+With SET, both switchports remain independent. They must not have an `ether-options 802.3ad` binding. When deliberately migrating from an existing LAG, selectively remove these bindings after checking; do not indiscriminately delete an existing AE configuration.
+
+First remove existing VLAN memberships and conflicting inherited access settings from both ports. Then:
+
+```
+set interfaces ge-0/0/8 description "Hyper-V-SET-1"
+set interfaces ge-0/0/8 unit 0 family ethernet-switching interface-mode trunk
+set interfaces ge-0/0/8 unit 0 family ethernet-switching vlan members all
+set interfaces ge-0/0/9 description "Hyper-V-SET-2"
+set interfaces ge-0/0/9 unit 0 family ethernet-switching interface-mode trunk
+set interfaces ge-0/0/9 unit 0 family ethernet-switching vlan members all
+```
+
+## Align VLAN Tags Between Switch and Hyper-V
+
+Both trunk variants initially assume **no native VLAN**: VLAN 1, VLAN 10, and all other defined VLANs are transported tagged; without `native-vlan-id`, untagged data traffic is dropped on the trunk. Therefore, check existing native VLAN configuration before applying these examples. The Hyper-V host's management adapter must also match the chosen tagging, or its connectivity may be lost.
+
+Set a normal VM's VLAN ID on its virtual network adapter in Hyper-V; allowing all VLANs on the physical switchport alone does not make the VM a trunk. Configure a matching virtual trunk only for a VM that needs to process multiple VLANs itself. For a VM with a Hyper-V access VLAN, the guest OS normally sends untagged traffic; Hyper-V handles tagging on the uplink. Check host and VM VLAN settings on the **Hyper-V host**:
+
+```
+Get-VMNetworkAdapterVlan -ManagementOS
+Get-VMNetworkAdapterVlan -VMName "VM-Name"
+```
+
+Replace `VM-Name` with the actual name. If the peer instead requires untagged data traffic on a trunk, deliberately align the native VLAN configuration: with ELS, `native-vlan-id` is directly under the physical interface or `ae0`, not under `family ethernet-switching`. Check ingress assignment and outgoing tagging against vendor documentation and a connectivity test; do not assume another switch vendor's behavior applies.
+
+`vlan members all` means **VLANs defined on the switch**, not automatically every ID from 1 through 4094. Additional VLANs must first be created. Example for an additional VLAN that is needed:
+
+```
+set vlans SERVER vlan-id 20
+```
+
+Both trunk variants then automatically include this VLAN. To restrict the LAG's allowed VLANs, first remove the existing `all` membership and set an explicit list; for independent trunks, make the same change on both ports:
+
+```
+delete interfaces ae0 unit 0 family ethernet-switching vlan members
+set interfaces ae0 unit 0 family ethernet-switching vlan members [ default DMZ SERVER ]
+```
+
+This list is a separate example and assumes the three named VLANs exist; include only VLANs actually required.
+
+## Apply Changes Safely and Test
+
+In configuration mode (`#`), check the resulting interface configuration, including inherited port assignments, and then the complete diff. `show | compare` alone does not show unchanged inherited memberships. Proceed only once no unexpected changes or memberships remain:
+
+```
+show interfaces | display inheritance | no-more
+show | compare
+commit check
+commit confirmed 10
+exit
+```
+
+The switch automatically rolls back after ten minutes unless the change is confirmed. During testing, do not run another `commit` or `commit check`, as this can confirm the pending confirmed commit. Within that time, check in operational mode (`>`):
+
+```
+show vlans | no-more
+show ethernet-switching interfaces | no-more
+show ethernet-switching table | no-more
+```
+
+For **variant A**, additionally:
+
+```
+show interfaces ae0 terse
+show lacp interfaces ae0
+```
+
+Both members should be synchronized through LACP and collecting/distributing data (`Collecting`/`Distributing`). For **variant B**, check both physical links instead; no LACP peer is expected there.
+
+Do not check only link status: the first socket must belong exclusively to VLAN 10 and normal LAN ports to VLAN 1. Test management access, desired DMZ/LAN traffic, and every required Hyper-V VLAN connection. For a redundancy test, disconnect and reconnect one cable at a time, never both together. If a test fails, do not confirm; wait for rollback or clarify the cause.
+
+Only after successful tests, re-enter configuration mode, ensure there are no new pending changes, and confirm:
+
+```
+configure exclusive
+show | compare
+commit
+exit
+```
+
+Then back up the working configuration externally. Do not mistake a timer rollback for a successful commit.
+
 # Upgrade Junos via SSH/CLI
 
 This procedure requires neither J-Web nor a USB drive or serial console cable. First obtain the appropriate installation package on the PC, then transfer it using SCP over the existing SSH connection. The switch itself does not need Internet access for this.
@@ -352,3 +547,11 @@ A Junos upgrade does not guarantee that a J-Web issue will be resolved. If the s
 * [Juniper: Calculating a File's SHA-256 Checksum](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/file-checksum-sha-256.html)
 * [OpenSSH: SCP and the -O Option](https://man.openbsd.org/scp)
 * [Juniper: J-Web Packages and Release Compatibility](https://networkingdocs.hpe.com/documentation/us/en/software/jweb-ex/jweb-ex-app-package-faq/jweb-ex-application-package/topics/concept/jweb-ex-app-package-faq.html)
+* [Juniper: Layer 2 Configuration with ELS, Access and Trunk Ports](https://networkingdocs.hpe.com/documentation/us/en/software/junos/multicast-l2/topics/topic-map/layer-2-understanding.html)
+* [Juniper: Configuring Aggregated Ethernet Interfaces](https://networkingdocs.hpe.com/documentation/us/en/software/junos/interfaces-ethernet-switches/topics/topic-map/switches-interface-aggregated.html)
+* [Juniper: LACP for Switches](https://networkingdocs.hpe.com/documentation/us/en/software/junos/interfaces-ethernet-switches/topics/topic-map/aggregated-ethernet-lacp-switches.html)
+* [Juniper: Native VLAN ID and ELS Hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/native-vlan-id-edit-interfaces-qfx-series.html)
+* [Microsoft: Host Network Requirements and Switch-Independent SET](https://learn.microsoft.com/en-us/azure/azure-local/concepts/host-network-requirements)
+* [Microsoft: SET and Replacing LBFO Beneath Hyper-V](https://techcommunity.microsoft.com/blog/networkingblog/teaming-in-azure-stack-hci/1070642)
+* [Microsoft: VLAN Settings for Virtual Hyper-V Network Adapters](https://learn.microsoft.com/en-us/powershell/module/hyper-v/set-vmnetworkadaptervlan)
+* [Juniper: Commit and Automatic Rollback with commit confirmed](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/commit.html)
