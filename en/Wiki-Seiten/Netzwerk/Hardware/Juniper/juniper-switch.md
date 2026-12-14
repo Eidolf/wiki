@@ -375,7 +375,25 @@ show interfaces terse | no-more
 show interfaces descriptions | no-more
 ```
 
-Identify the interface corresponding to the socket in the output. Depending on the hardware and operating mode, its name may begin with `ge-`, `xe-`, or another prefix. Check that specific interface:
+`Xcvr 0` is an **inventory entry for the transceiver**, not an interface name or a command. Its location is described by the enclosing `FPC` and `PIC` entries and the `Xcvr` number. The interface name usually follows `<type>-<FPC>/<PIC>/<port>`; the type depends on the platform and operating mode. Check the hardware documentation for the exact mapping and possible exceptions. `show interfaces descriptions` only shows existing descriptions and therefore need not list every port.
+
+**EX3400 example:** If a module appears under `FPC 0`, `PIC 2`, `Xcvr 0`, check location `0/2/0`; for `Xcvr 1`, check `0/2/1`. Depending on the detected Ethernet mode, look for `ge-0/2/0` or `xe-0/2/0`, respectively `ge-0/2/1` or `xe-0/2/1`. In a Virtual Chassis, the FPC/member number may differ. These are possible interface names, **not a guarantee** that Junos has already created them. On the EX3400, the front uplinks are network ports by default, but may have been configured as Virtual Chassis ports.
+
+In operational mode (`>`), narrow down the example location without making changes:
+
+```
+show chassis pic fpc-slot 0 pic-slot 2
+show interfaces terse | match "0/2/"
+show virtual-chassis vc-port
+show chassis alarms
+show log messages | match "xcvr|transceiver|SFP|PIC" | last 50
+```
+
+Use the FPC and PIC numbers from your own inventory. An empty interface filter only means no matching name is currently displayed. An inventory entry means the module was read, **not** that it is supported or that an Ethernet interface is available. `NON-JNPR` alone proves neither operation nor failure. If no matching interface appears, check the PIC status and messages, inspect the Virtual Chassis port role, and verify platform/Junos and transceiver compatibility against the vendor documentation. Changing Virtual Chassis ports can interrupt connections between switches; do not change them speculatively. If possible, test a transceiver approved for Ethernet on both the switch and peer in the same port. Do not change settings for an interface that has not been unambiguously identified.
+
+In particular, **Fibre Channel and Ethernet are different protocols**: a transceiver marked for Fibre Channel is not necessarily suitable for an Ethernet uplink merely because it has an SFP form factor or matching fiber. Check both endpoints' protocols and supported speeds, and the approval for the specific port; suitable Ethernet modules do not help if the peer speaks Fibre Channel only.
+
+Once the matching physical interface appears in `show interfaces terse`, use its name without a logical suffix such as `.0` in the following commands; `<interface>` is a placeholder, not literal input. For example: `show interfaces xe-0/2/0 extensive | no-more`. Check each affected interface separately:
 
 ```
 show interfaces <interface> extensive | no-more
@@ -713,6 +731,9 @@ A Junos upgrade does not guarantee that a J-Web issue will be resolved. The opti
 * [Juniper Feature Explorer: Junos with Upgraded FreeBSD](https://apps.juniper.net/feature-explorer/feature/6774)
 * [Juniper: Connect EX3400 to Console and Management Network](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-connecting-to-management-device.html)
 * [Juniper: EX3400 Chassis and Ports](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-chassis.html)
+* [Juniper: EX3400 Transceivers and Hardware Compatibility](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-network-cable-transceiver-planning.html)
+* [Juniper: Display PIC Status](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-chassis-pic.html)
+* [Juniper: Display Virtual Chassis Ports](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-virtual-chassis-vc-port.html)
 * [Juniper: EX3400 Factory Configuration and Initial Setup](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-configuring-junos-os.html)
 * [Juniper: Configuring HTTPS Web Management](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/https-edit-system.html)
 * [Juniper: Restarting Junos Processes](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/command/restart.html)
