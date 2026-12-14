@@ -363,6 +363,40 @@ Modell, Junos-Version, installierte Pakete, Systemzeit und relevante Systemmeldu
 
 Wenn ein gezielter Dienstneustart oder eine erneute Aktivierung keinen Listener erzeugt, nicht wiederholt auf Verdacht ändern. Die Diagnoseausgaben für den Herstellersupport sichern und den unterstützten Junos- und J-Web-Softwarestand für das konkrete Modell prüfen. Keine generierten Web-Konfigurationen von Hand anlegen, Paketdateien verändern oder private Schlüssel ausgeben. SSH beziehungsweise die Konsole verbunden lassen.
 
+# SFP-Ports prüfen und aktivieren
+
+Ein SFP-Modul wird normalerweise nicht durch einen allgemeinen „SFP einschalten“-Befehl aktiviert. Entscheidend sind das tatsächliche Junos-Interface, dessen administrative Konfiguration und ein kompatibler optischer Link. Die Interface-Namen und die Zuordnung zu den Buchsen unterscheiden sich nach Plattform und Modell; nicht allein aus der Position am Frontpanel ableiten.
+
+Vor Änderungen die aktive Konfiguration sichern und den Zugriff über Konsole oder ein separates Managementnetz sicherstellen. Zuerst die tatsächlichen Interfaces und den Status ermitteln:
+
+```
+show chassis hardware | no-more
+show interfaces terse | no-more
+show interfaces descriptions | no-more
+```
+
+In der Ausgabe das zur Buchse passende Interface identifizieren. Je nach Hardware und Betriebsart kann es beispielsweise mit `ge-`, `xe-` oder einem anderen Präfix beginnen. Für genau dieses Interface prüfen:
+
+```
+show interfaces <interface> extensive | no-more
+show configuration interfaces <interface> | display inheritance | no-more
+show interfaces diagnostics optics <interface>
+```
+
+Der letzte Befehl zeigt nur auf unterstützten Plattformen und mit auslesbaren Modulen optische Diagnosewerte an. Prüfen, ob das Interface administrativ deaktiviert ist (Konfiguration `disable`). Nur wenn die direkte Konfiguration dieses Interface deaktiviert, im exklusiven Konfigurationsmodus gezielt entfernen:
+
+```
+configure exclusive
+show | compare
+delete interfaces <interface> disable
+show | compare
+commit confirmed 5
+```
+
+Ist `disable` geerbt, muss stattdessen die verantwortliche Gruppe oder Interface-Range nach Prüfung angepasst werden. Keine unbekannten Änderungen mit committen. Nach `commit confirmed 5` im Konfigurationsmodus mit `run show interfaces <interface> terse` den Link und den Zugriff prüfen; bei Erfolg mit `commit` bestätigen, andernfalls läuft die Änderung nach fünf Minuten zurück. Ist kein `disable` konfiguriert, nicht pauschal weitere Einstellungen ändern: ein SFP-Port ist nicht zwingend separat zu aktivieren.
+
+Bleibt der physische Link unten, Modul-Unterstützung für Plattform und Junos-Version, unterstützte Geschwindigkeit und Formfaktor an beiden Enden sowie Fasertyp, Wellenlänge und Anschlussbelegung prüfen. Außerdem beide Enden, Kabel und Steckverbindungen kontrollieren; nicht jedes Modul liefert optische Diagnosewerte. Wenn der Link **up** ist, aber kein Verkehr ankommt, danach VLAN-Zuweisung, Access-/Trunk-Modus und gegebenenfalls LAG/LACP prüfen. Ein aktiver physischer Link allein bedeutet noch keine Layer-2-Konnektivität.
+
 # VLANs und LAGs über die CLI konfigurieren
 
 Die folgenden Beispiele verwenden die **ELS-Syntax des EX3400** (`interface-mode`, nicht `port-mode`) und benötigen kein J-Web. Ein **Access-Port** gehört zu einem VLAN und überträgt dessen Datenverkehr ungetaggt. Ein **Trunk** transportiert mehrere VLANs mit 802.1Q-Tags. Ein **LAG** bündelt physische Ports zu einem logischen Interface wie `ae0`; VLANs und Access-/Trunk-Modus werden dann auf `ae0.0`, nicht auf den einzelnen Mitgliedern, konfiguriert.
