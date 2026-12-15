@@ -2,7 +2,7 @@
 title: Net-App CLI
 description: Nützliche Befehle um Net-App Speicher über die Command Line zu verwalten
 published: true
-date: 2026-12-15T13:32:03.783Z
+date: 2026-12-15T13:45:39.377Z
 tags: net-app, speicher, storage, cli
 editor: markdown
 dateCreated: 2025-09-15T08:14:47.149Z
@@ -357,7 +357,7 @@ Hinweise & Best Practices
 
 # Hyper-V-Cluster: iSCSI-Pfade fehlen trotz erfolgreichem Porttest
 
-## 1. Anonymisierte Ausgangslage
+## 1. Ausgangslage
 
 Ein Hyper-V-Cluster besteht aus zwei Hosts. Beide sollen über jeweils zwei iSCSI-Verbindungen auf dieselben Cluster-LUNs der Storage VM `svm_hyperv` zugreifen.
 
