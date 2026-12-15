@@ -2,7 +2,7 @@
 title: Net-App CLI
 description: Nützliche Befehle um Net-App Speicher über die Command Line zu verwalten
 published: true
-date: 2026-12-15T13:45:39.377Z
+date: 2026-12-15T18:55:07.773Z
 tags: net-app, speicher, storage, cli
 editor: markdown
 dateCreated: 2025-09-15T08:14:47.149Z
@@ -550,3 +550,131 @@ Bei Problemen nur die eigene, dokumentierte Änderung zurücknehmen. Eine neu er
 - [NetApp: iSCSI-Schnittstelle aktivieren (ONTAP 9.9.1)](https://docs.netapp.com/us-en/ontap-cli-991/vserver-iscsi-interface-enable.html)
 - [Microsoft: New-IscsiTargetPortal](https://learn.microsoft.com/en-us/powershell/module/iscsi/new-iscsitargetportal)
 - [Microsoft: Connect-IscsiTarget](https://learn.microsoft.com/en-us/powershell/module/iscsi/connect-iscsitarget)
+
+# Nach der Migration: Alte NetApp-Nodes zurücksetzen und Initialisierung prüfen
+
+## 1. Ausgangslage und bisheriger Ablauf
+
+Diese Anleitung führt die bereits ausgeführten Schritte und die anschließende Kontrolle zusammen. Die Namen `alt-node-a` und `alt-node-b` sind anonymisierte Beispiele für das alte HA-Paar.
+
+| Phase | Stand im beschriebenen Szenario |
+|---|---|
+| Migration auf das verbleibende/neue System | Vorangegangener Arbeitsschritt; Funktionskontrolle und Datensicherung vor dem Reset erforderlich |
+| Alte Nodes aus dem ONTAP-Cluster entfernen | Beide alten Nodes wurden bereits entfernt |
+| Initialisierung starten | Im Boot-Menü wurde `Clean configuration and initialize all disks.` gewählt und anschließend gewartet |
+| Ergebnis prüfen | Für jeden alten Node separat nachweisen; eine erfolgreiche Initialisierung beider Nodes ist noch nicht bestätigt |
+
+Mit „Cluster“ ist hier der **ONTAP-Storage-Cluster** gemeint, nicht der Hyper-V-Failovercluster. Diese Anleitung beschreibt nicht erneut das Entfernen der Nodes.
+
+## 2. Sicherheitsgrenze: Nur das ausgemusterte System bearbeiten
+
+> Die Boot-Menü-Option löscht Daten und setzt die Node-Konfiguration zurück. Nur auf den eindeutig identifizierten, aus dem Cluster entfernten alten Controllern verwenden. Keine produktiven oder weiterverwendeten Shelfs/Disks einbeziehen. Die Initialisierung niemals allein zur Kontrolle erneut starten.
+{.is-danger}
+
+Vor einem solchen Reset müssen Migration, Backups und der Zugriff auf die neuen Speicherpfade geprüft sein. Controller-Seriennummern/System-IDs sowie die tatsächlich zugehörigen Shelfs und Disks dokumentieren. Eine Migration oder das Entfernen eines Nodes beweist nicht automatisch, dass jedes angeschlossene Laufwerk entbehrlich ist.
+
+**Besonderheiten vor einer Initialisierung:**
+
+- **ADP/partitionierte Disks:** Option 4 ist kein universeller Ersatz für das plattformgerechte ADP-Verfahren. NetApp nennt für Root-Data-partitionierte Disks eine vorherige Aufhebung der Partitionierung und verweist auf Boot-Option 9. Nicht nachträglich ungeprüft `9a`, `9b` oder `9c` ausführen; diese Optionen verändern bzw. löschen ebenfalls Daten.
+- **Verschlüsselte SAS-/NVMe-Laufwerke (SED/NSE/FIPS):** NetApp verlangt vor Boot-Option 4 oder 9 das passende Verfahren zum Zurücksetzen in den ungeschützten Modus. Wurde dies möglicherweise übersprungen, Schlüssel und Unterlagen aufbewahren und das weitere Vorgehen mit NetApp klären, statt weitere Reset-Versuche zu starten.
+- **Shared Disks und HA-Paar:** Sichtbarkeit einer Disk an beiden Controllern bedeutet nicht, dass sie von beiden initialisiert wurde. Ownership und gegebenenfalls Partitions-Ownership sind maßgeblich.
+
+Diese Punkte dienen auch zur nachträglichen Einordnung des bereits gestarteten Vorgangs, nicht als Aufforderung, ihn nochmals auszuführen.
+
+## 3. Bereits ausgeführter Schritt: Boot-Menü-Option 4
+
+Über die Konsole des jeweiligen alten Controllers wurde im ONTAP-Boot-Menü folgende Option gewählt:
+
+```text
+(4) Clean configuration and initialize all disks.
+```
+
+Die Auswahl setzt die Node-Konfiguration zurück und initialisiert die Disks des Nodes einschließlich der Anlage eines neuen Root-Volumes. Sie ist **pro Node** zu betrachten, nicht als einmaliger Reset des gesamten HA-Paars. Wenn die Auswahl bisher nur auf einem Controller erfolgte, ist der zweite damit nicht automatisch erledigt; dessen Zustand und die Voraussetzungen zuerst separat prüfen.
+
+Den Vorgang nicht durch Ausschalten oder erzwungene Neustarts unterbrechen. Laufzeit und Konsolenausgabe hängen von ONTAP-Version, Plattform, Disk-Typ und Zeroing-Verfahren ab. Neu installierte bzw. mit ONTAP 9.4 oder neuer reinitialisierte Systeme können Fast Zeroing nutzen. Eine kurze Laufzeit ist deshalb allein kein Fehler; langes Warten allein ist umgekehrt kein Erfolgsnachweis.
+
+## 4. Jetzt prüfen: Beide Controller-Konsolen einzeln kontrollieren
+
+Serielle Konsole oder die **Systemkonsole über SP/BMC** für `alt-node-a` und `alt-node-b` öffnen. Ein erreichbarer SP/BMC-Login allein sagt nichts über den Abschluss von ONTAP aus.
+
+Für **jeden Controller**:
+
+1. Identität anhand der zuvor dokumentierten Seriennummer/System-ID prüfen. Der alte Node-Name kann nach dem Reset fehlen.
+2. Konsolenverlauf sichern: Start der Initialisierung, Fortschritt, eventuelle Fehler und anschließenden Bootvorgang. Bei vorhandener Konsolenprotokollierung den vollständigen Ablauf nutzen.
+3. Aktuellen Zustand mit der folgenden Tabelle vergleichen.
+
+| Konsolenzustand | Bewertung und nächster Schritt |
+|---|---|
+| Neueinrichtung, beispielsweise `Welcome to the cluster setup wizard` | Der Node ist bis zur Ersteinrichtung gebootet. Zusammen mit einem fehlerfreien Initialisierungsverlauf ist dies ein starkes Indiz für einen erfolgreichen Node-/Root-Reset, aber kein Löschbeleg für alle Disks des HA-Paars. |
+| Initialisierung, Zeroing oder Root-Erstellung läuft noch | Noch nicht abgeschlossen. Weiter beobachten, nicht ausschalten. Bei ausbleibendem Fortschritt Meldungen und Zeitverlauf sichern und plattformspezifisch prüfen. |
+| `LOADER>` oder erneut das Boot-Menü | Kein Erfolgsnachweis. Vorherige Meldungen prüfen. Nur wenn sicher keine Initialisierung mehr läuft und keine ungeklärten Fehler vorliegen, den normalen Start über `boot_ontap` am LOADER bzw. `1` im Boot-Menü versuchen; nicht erneut Option 4 wählen. |
+| Panic, Boot-Schleife, Disk-/RAID-Fehler, fehlendes Root-Volume | Nicht als erfolgreich abschließen. Exakte Meldungen sichern und Ursache mit passender NetApp-Dokumentation bzw. Support klären. |
+| Alte Anmeldung oder alte Cluster-Konfiguration erscheint wieder | Nicht als erfolgreichen Reset werten. Controller-Identität, Bootverlauf und tatsächlich ausgeführte Option prüfen. |
+
+Beispiel einer möglichen Ausgabe nach erfolgreichem Booten zur Neueinrichtung; Wortlaut und Folgeschritte sind versionsabhängig:
+
+```text
+Welcome to the cluster setup wizard...
+```
+
+**Nicht nur für die Kontrolle einen neuen Cluster anlegen und die alten Nodes keinesfalls wieder dem produktiven Cluster hinzufügen.** Soll das System zurückgesetzt bleiben, den Wizard nicht weiter konfigurieren. Ein einzelner Screenshot des Wizards ohne Vorgeschichte bestätigt weder, dass Option 4 tatsächlich ausgeführt wurde, noch dass alle vorgesehenen Disks erfasst wurden.
+
+Fehlt der Konsolenverlauf, lässt sich der genaue historische Ablauf nicht allein aus dem aktuellen Wizard rekonstruieren. Den vorhandenen Zustand und die fehlende Nachweislage dokumentieren, statt durch eine erneute Initialisierung vermeintlich Gewissheit zu schaffen.
+
+## 5. Zusätzliche Disk-Prüfung bei geplanter Wiederinbetriebnahme
+
+Die folgenden **lesenden ONTAP-Cluster-CLI-Befehle** erst verwenden, wenn das alte System im Rahmen einer ohnehin geplanten Wiederinbetriebnahme neu eingerichtet und die CLI verfügbar ist. Sie funktionieren nicht am `LOADER>`, im SP/BMC-Prompt oder direkt im noch nicht abgeschlossenen Setup-Wizard.
+
+```text
+system node show
+storage disk show
+storage disk show -ownership
+storage disk show -partition-ownership
+storage disk show -longop
+storage disk show -errors
+storage aggregate show
+volume show
+```
+
+Die Ausgabe mit dem vor dem Reset erfassten Hardware-Inventar abgleichen:
+
+- Sind **alle vorgesehenen Disks und Shelfs** sichtbar? Anzahl, Seriennummern und Zuordnung kontrollieren; nur sichtbare Disks können beurteilt werden.
+- Passen Disk- und gegebenenfalls Partitions-Ownership zu den neu eingerichteten Nodes? `shared` kann bei ADP normal sein und ist allein kein Fehler.
+- Sind die erwarteten neuen Root-Aggregate/-Volumes vorhanden und online? Root-Daten und Ownership sind nach einer Initialisierung normal; „alle Disks unassigned“ ist kein Erfolgskriterium.
+- Gibt es unerwartete alte Datenaggregate oder Volumes? Falls ja, den Umfang des Resets klären, nicht einfach weitere Disks löschen.
+- Zeigt `storage disk show -longop` noch laufende Zeroing-/Kopier-/Rekonstruktionsvorgänge? Dann ist diese Arbeit noch nicht abgeschlossen. Leere oder nicht anwendbare Prozentfelder sind kein pauschaler Nachweis für vollständig überschriebene Disks.
+- Gibt es Disk-Fehler oder fehlende Laufwerke? Diese getrennt bearbeiten; ein erfolgreich gebooteter Node bestätigt nicht den Zustand jeder Disk.
+
+Die Abfragen bilden den **aktuellen Zustand** ab. Sie sind kein nachträgliches vollständiges Protokoll von Option 4 und kein Sanitization-Nachweis.
+
+## 6. Abschlussprotokoll für beide Nodes
+
+Diese Prüfliste pro Controller ausfüllen. „Unbekannt“ ist zu dokumentieren, wenn Nachweise fehlen.
+
+| Prüfkriterium | `alt-node-a` | `alt-node-b` |
+|---|---|---|
+| Richtiger Controller über Seriennummer/System-ID identifiziert | offen | offen |
+| Aus Cluster entfernt; keine produktive Nutzung der betroffenen Disks | offen | offen |
+| Ausführung von Option 4 für diesen Node dokumentiert | offen | offen |
+| Initialisierung ohne ungeklärte Fehler beendet | offen | offen |
+| Normaler Boot bis zur Neueinrichtung dokumentiert | offen | offen |
+| Vorgesehene Disks einschließlich ADP-/Verschlüsselungsbesonderheiten erfasst | offen | offen |
+| Bei Wiederinbetriebnahme: Disk-Inventar und neuer Root-Zustand geprüft | offen/nicht zutreffend | offen/nicht zutreffend |
+
+**Bewertung:** Erst mit getrennten Nachweisen für beide Controller ist der Node-Reset beider Seiten bestätigt. Für die Aussage „alle vorgesehenen Festplatten wurden erfasst“ ist zusätzlich der vollständige Disk-/Partitionsumfang abzugleichen. Ohne Konsolenausgaben und Inventar lässt sich der Erfolg im konkreten System nicht aus der Wartezeit ableiten.
+
+## 7. Zurückgesetzt ist nicht sicher gelöscht
+
+> `Clean configuration and initialize all disks.` und ein Zeroing-Status sind kein Nachweis einer sicheren, nicht wiederherstellbaren Datenlöschung. Für Verkauf, Rückgabe oder Entsorgung ein für Plattform und Laufwerkstyp unterstütztes Sanitization-/Secure-Erase- bzw. kryptografisches Löschverfahren mit eigenem Abschlussnachweis planen.
+{.is-warning}
+
+Ein erfolgreicher Reset macht das System neu einrichtbar. Eine sichere Löschung ist ein **separates Ziel**; defekte, fehlende oder nicht erfasste Laufwerke müssen ebenfalls nach der geltenden Löschrichtlinie behandelt werden. Deshalb enthält diese Kontrolle bewusst keine pauschalen zusätzlichen Löschbefehle.
+
+## Quellen zum Reset und zur Kontrolle
+
+- [NetApp: Node über das Boot-Menü verwalten, einschließlich Optionen 4 und 9](https://docs.netapp.com/us-en/ontap/system-admin/manage-node-boot-menu-task.html)
+- [NetApp: Cluster erstellen und Nodes hinzufügen – Setup-Wizard](https://docs.netapp.com/us-en/ontap/software_setup/setup-cluster.html)
+- [NetApp: Disk-Inventar, Ownership, Long Operations und Fehler anzeigen (ONTAP 9.9.1)](https://docs.netapp.com/us-en/ontap-cli-991/storage-disk-show.html)
+- [NetApp: Fast Zeroing](https://docs.netapp.com/us-en/ontap/disks-aggregates/fast-zeroing-drives-concept.html)
+- [NetApp: FIPS-/SED-Laufwerke vor der Initialisierung in den ungeschützten Modus zurücksetzen](https://docs.netapp.com/us-en/ontap/encryption-at-rest/return-seds-unprotected-mode-task.html)
+- [NetApp: Disk Sanitization](https://docs.netapp.com/us-en/ontap/disks-aggregates/sanitization-overview-concept.html)
