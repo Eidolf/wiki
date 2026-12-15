@@ -2,10 +2,10 @@
 title: Net-App CLI
 description: Useful commands for managing Net-App storage via the command line
 published: true
-date: 2026-12-15T13:36:09.418Z
+date: 2026-12-15T13:46:48.825Z
 tags: net-app, speicher, storage, cli
 editor: markdown
-dateCreated: 2025-09-15T08:14:47.149Z
+dateCreated: 2026-12-12T16:34:12.486Z
 ---
 
 > View this entire page with caution — I am not a NetApp expert and am just doing this via "learning by doing". Queries should not be a problem, and for any configurations where data loss may occur, I will add another warning block in the wiki.
@@ -356,7 +356,7 @@ Notes & Best Practices
 
 # Hyper-V Cluster: Missing iSCSI Paths Despite a Successful Port Test
 
-## 1. Anonymized Scenario
+## 1. Scenario
 
 A Hyper-V cluster consists of two hosts. Each host should use two iSCSI connections to access the same cluster LUNs on the storage VM `svm_hyperv`.
 
