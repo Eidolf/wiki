@@ -2,7 +2,7 @@
 title: Net-App CLI
 description: Useful commands for managing Net-App storage via the command line
 published: true
-date: 2026-12-03T12:39:15.523Z
+date: 2026-12-15T13:36:09.418Z
 tags: net-app, speicher, storage, cli
 editor: markdown
 dateCreated: 2025-09-15T08:14:47.149Z
@@ -353,3 +353,199 @@ Notes & Best Practices
 - Aggregates must belong to the same HA pair
 - FlexVols up to several hundred TB → no problem
 - Volume Move generates load → best not to run during backup windows
+
+# Hyper-V Cluster: Missing iSCSI Paths Despite a Successful Port Test
+
+## 1. Anonymized Scenario
+
+A Hyper-V cluster consists of two hosts. Each host should use two iSCSI connections to access the same cluster LUNs on the storage VM `svm_hyperv`.
+
+All hostnames, SVM/LIF names, and IP addresses in this example are fictitious. The addresses belong to the documentation network `192.0.2.0/24`; replace them with the actual values before implementation. The table reflects the specified path assignment and is not a general network design recommendation.
+
+| Hyper-V Host | Local iSCSI IP (Initiator) | NetApp Node | Target IP (Target LIF) | Example LIF |
+|---|---|---|---|---|
+| `hv-a` | `192.0.2.101` | `node-a` | `192.0.2.11` | `iscsi_a1` |
+| `hv-a` | `192.0.2.102` | `node-b` | `192.0.2.13` | `iscsi_b1` |
+| `hv-b` | `192.0.2.103` | `node-b` | `192.0.2.14` | `iscsi_b2` |
+| `hv-b` | `192.0.2.104` | `node-a` | `192.0.2.12` | `iscsi_a2` |
+
+In System Manager under **Storage VMs > svm_hyperv > Settings > iSCSI**, only `192.0.2.14` and `192.0.2.12` are listed. The targets intended for `hv-a` are missing. At the same time, a TCP test to port 3260 on its target addresses succeeds.
+
+**Important:** Target LIFs are not exclusively assigned to individual Hyper-V hosts. Multiple authorized initiators can use the same LIFs. Active sessions, connections, and LUN paths must be checked to determine whether `hv-a` actually has no storage access or merely lacks its intended paths.
+
+## 2. Why a Successful Port Test Is Not Enough
+
+```powershell
+Test-NetConnection -ComputerName 192.0.2.11 -Port 3260 -InformationLevel Detailed
+Test-NetConnection -ComputerName 192.0.2.13 -Port 3260 -InformationLevel Detailed
+```
+
+`TcpTestSucceeded : True` only confirms that a TCP connection is accepted over the network path selected by Windows. It does not prove that the address belongs to the correct SVM, that iSCSI login succeeds, that a LUN is mapped, or that MPIO works.
+
+Pay particular attention to `SourceAddress` and `InterfaceAlias`: Without explicit binding, Windows may not use the intended iSCSI network adapter. Two adapters in the same subnet make source address selection especially important.
+
+Troubleshooting therefore distinguishes four layers:
+
+1. **Network:** Is the target reachable from the intended source address?
+2. **iSCSI:** Does the LIF belong to the correct SVM, and does login to the correct target IQN succeed?
+3. **LUN access:** Are the initiator IQN, igroup, and LUN mapping correct?
+4. **Multipathing:** Are the intended connections used as paths to the same LUN?
+
+## 3. Read-Only Checks First: Inspect the NetApp Configuration
+
+Run the following commands in the **ONTAP cluster CLI**. Syntax and available fields depend on the ONTAP release; use local help with `?` if they differ.
+
+### Identify the SVM Owning Each Target Address Across the Cluster
+
+```text
+network interface show -address 192.0.2.11 -instance
+network interface show -address 192.0.2.13 -instance
+network interface show -vserver svm_hyperv -instance
+```
+
+For each target address, check:
+
+- Which SVM owns the LIF?
+- Do the IPspace, netmask, home node, and home port match the SAN network?
+- Are both administrative and operational status `up`?
+- Is the intended data protocol `iscsi`, and is the service policy suitable for iSCSI?
+
+A response on port 3260 could, for example, come from a LIF belonging to a **different SVM**. Its target and LUN access are independent of `svm_hyperv`. If the CLI cannot find the address at all despite a successful port test, also check for an address used by another device or a duplicate IP, and verify the network path actually tested.
+
+### Check the iSCSI Service and Enabled Interfaces
+
+```text
+vserver iscsi show -vserver svm_hyperv
+vserver iscsi interface show -vserver svm_hyperv
+vserver iscsi interface show -vserver svm_hyperv -enabled false
+```
+
+Record the **target IQN** from `vserver iscsi show`. The service must be running. The intended LIFs must be enabled for iSCSI and operational. The additional query with `-enabled false` is important because the default query can omit disabled iSCSI interfaces.
+
+### Check Logins, Connections, and LUN Access
+
+```text
+vserver iscsi session show -vserver svm_hyperv
+vserver iscsi connection show -vserver svm_hyperv
+lun igroup show -vserver svm_hyperv -instance
+lun mapping show -vserver svm_hyperv
+lun show -vserver svm_hyperv
+```
+
+The initiator IQNs of both Hyper-V hosts must have access to the same cluster LUNs through the intended igroups. A shared igroup for both hosts must contain both IQNs; separate igroups require consistent mappings. Use the appropriate Windows host type for Hyper-V.
+
+Missing LUNs despite successful login point more strongly to igroup/mapping issues than to a TCP-only problem. If CHAP is used, also check authentication on both sides without publishing passwords or secrets in diagnostic output.
+
+## 4. Capture the Current State on Both Hyper-V Hosts
+
+Run the following in an elevated PowerShell **locally on each host**:
+
+```powershell
+Get-Service -Name MSiSCSI
+Get-NetIPAddress -AddressFamily IPv4 |
+    Format-Table InterfaceAlias, IPAddress, PrefixLength
+Get-InitiatorPort | Format-List NodeAddress, PortAddress
+Get-IscsiTargetPortal | Format-List *
+Get-IscsiTarget | Format-Table NodeAddress, IsConnected
+Get-IscsiSession | Format-List *
+Get-IscsiConnection | Format-List *
+Get-WindowsFeature -Name Multipath-IO
+mpclaim.exe -s -d
+Get-Disk | Format-Table Number, FriendlyName, SerialNumber, OperationalStatus, IsOffline
+```
+
+Compare the actual initiator and target addresses of the **connections** with the table. A saved discovery portal is not an active session. Likewise, `IsConnected = True` for the target alone does not confirm both intended paths.
+
+`Multipath-IO` must be configured appropriately for multiple paths, and the affected LUNs must be managed by the intended DSM. Follow NetApp Windows Host Utilities guidance and the supported configuration for the combination of Windows, ONTAP, and hardware. Do not casually install or change a missing MPIO configuration during active cluster I/O: Maintenance and a reboot may be required.
+
+## 5. Corrective Actions Based on the Findings
+
+> Only change production SAN paths with a documented baseline, an approved procedure, and verified remaining storage access. Do not delete existing sessions, LIFs, or LUN mappings for troubleshooting. Never reinitialize or format cluster LUNs.
+{.is-warning}
+
+### Case A: The LIF Exists with the Correct Configuration but Is Disabled for iSCSI
+
+Only enable the specific interfaces after the queries confirm ownership by `svm_hyperv`, the appropriate data protocol, and the correct network configuration:
+
+```text
+vserver iscsi interface enable -vserver svm_hyperv -lif iscsi_a1
+vserver iscsi interface enable -vserver svm_hyperv -lif iscsi_b1
+```
+
+These commands neither create a missing LIF nor correct an incorrect SVM assignment. If the network LIF is administratively disabled, first determine why; only then, if appropriate, enable that specific LIF with `network interface modify -vserver svm_hyperv -lif <LIFNAME> -status-admin up`.
+
+### Case B: The Required iSCSI LIFs Are Actually Missing
+
+First check ports, broadcast domains, and the existing iSCSI service policy:
+
+```text
+network port show
+network port broadcast-domain show
+network interface service-policy show -vserver svm_hyperv
+```
+
+Only use IP addresses that are **verified to be unused and reserved for the SAN**. If an allegedly missing address already responds on port 3260, resolve that contradiction before creating a LIF. Never configure an address that is already in use a second time.
+
+Example for ONTAP 9.6 and later: Replace `<SAN_PORT_NODE_A>`, `<SAN_PORT_NODE_B>`, and `<NETMASK>` with the verified values. The `default-data-iscsi` policy must exist and be suitable. Enter each complete command on a single line in the ONTAP CLI:
+
+```text
+network interface create -vserver svm_hyperv -lif iscsi_a1 -data-protocol iscsi -service-policy default-data-iscsi -home-node node-a -home-port <SAN_PORT_NODE_A> -address 192.0.2.11 -netmask <NETMASK>
+network interface create -vserver svm_hyperv -lif iscsi_b1 -data-protocol iscsi -service-policy default-data-iscsi -home-node node-b -home-port <SAN_PORT_NODE_B> -address 192.0.2.13 -netmask <NETMASK>
+```
+
+Then recheck the LIFs and their iSCSI status as described in section 3. Do not repurpose existing SMB LIFs or apply SMB instructions for LIF migration or LACP to SAN without verifying their applicability. SAN resilience in this configuration relies on the supported MPIO/ALUA configuration; LIF failover depends on the platform and release.
+
+### Case C: The Addresses Belong to a Different SVM or Are Not Used for iSCSI
+
+Do not simply delete or move the LIFs or change their protocol. First clarify their current use. Either add approved, unused iSCSI addresses for `svm_hyperv` or use the existing iSCSI LIFs `192.0.2.12` and `192.0.2.14`, provided the network design and connectivity allow it.
+
+`hv-a` can also use these existing LIFs. Adjust discovery and connections to the **deliberately selected** source/target pairs. A target IP does not need to be assigned exclusively to one host.
+
+### Case D: NetApp Is Configured Correctly, but Windows Does Not Use the Intended Paths
+
+The following examples apply to the original assignment for `hv-a` in section 1, **after** the target LIFs have been checked or corrected. Only add missing portals/connections; do not recreate them on every check.
+
+Prerequisites: MPIO/DSM is already configured correctly, both local IP addresses exist, and the target IQN has been matched to the correct SVM. The examples do not include CHAP parameters; if CHAP is required, add the appropriate authentication parameters instead of disabling CHAP.
+
+```powershell
+New-IscsiTargetPortal -TargetPortalAddress 192.0.2.11 -InitiatorPortalAddress 192.0.2.101 -ErrorAction Stop
+New-IscsiTargetPortal -TargetPortalAddress 192.0.2.13 -InitiatorPortalAddress 192.0.2.102 -ErrorAction Stop
+Get-IscsiTarget
+```
+
+Then replace `<SVM_TARGET_IQN>` with the actual verified IQN and establish each missing connection separately:
+
+```powershell
+$TargetIqn = '<SVM_TARGET_IQN>'
+Connect-IscsiTarget -NodeAddress $TargetIqn -TargetPortalAddress 192.0.2.11 -InitiatorPortalAddress 192.0.2.101 -IsPersistent $true -IsMultipathEnabled $true -ErrorAction Stop
+Connect-IscsiTarget -NodeAddress $TargetIqn -TargetPortalAddress 192.0.2.13 -InitiatorPortalAddress 192.0.2.102 -IsPersistent $true -IsMultipathEnabled $true -ErrorAction Stop
+```
+
+For `hv-b`, the corresponding pairs are `192.0.2.103 -> 192.0.2.14` and `192.0.2.104 -> 192.0.2.12`. Leave this host's working connections unchanged.
+
+`-IsPersistent $true` saves the login for reconnection. `-IsMultipathEnabled $true` does not replace installing or correctly configuring MPIO/DSM.
+
+## 6. Verification and Rollback
+
+After each change, repeat the read-only queries from sections 3 and 4:
+
+- All intended target LIFs belong to the correct SVM, are enabled for iSCSI, and have status `up/up`.
+- Both hosts log in with the expected initiator IQN to this SVM's target IQN.
+- Active connections show the planned source/target pairs.
+- Both hosts see the same intended cluster LUNs with consistent LUN IDs and disk identities.
+- MPIO shows the expected paths **per LUN**, not multiple independent disks for the same LUN. ALUA paths do not all have to be optimized; their number and state depend on factors including the platform and Selective LUN Map.
+- Existing cluster disks/CSVs and VMs remain accessible without errors.
+
+A targeted path failure test and a reboot test for persistent connections belong in an agreed maintenance window. Test only one path at a time and verify the remaining paths beforehand; do not run blanket disconnect or restart commands on the production cluster.
+
+If problems occur, undo only your own documented change. Remove or disable a newly added session or LIF only after checking its use and confirming a working alternative path. Keep existing LUN mappings intact.
+
+**Conclusion:** Missing IP addresses in the iSCSI view are an important indication of missing or incorrectly assigned target LIFs. However, neither that observation nor a successful port test proves a host's actual storage access. SVM ownership, iSCSI login, LUN access, and usable MPIO paths are what matter.
+
+## Sources
+
+- [NetApp: Configure an SVM for iSCSI](https://docs.netapp.com/us-en/ontap/san-admin/configure-svm-iscsi-task.html)
+- [NetApp: Show iSCSI Interfaces (ONTAP 9.9.1)](https://docs.netapp.com/us-en/ontap-cli-991/vserver-iscsi-interface-show.html)
+- [NetApp: Enable an iSCSI Interface (ONTAP 9.9.1)](https://docs.netapp.com/us-en/ontap-cli-991/vserver-iscsi-interface-enable.html)
+- [Microsoft: New-IscsiTargetPortal](https://learn.microsoft.com/en-us/powershell/module/iscsi/new-iscsitargetportal)
+- [Microsoft: Connect-IscsiTarget](https://learn.microsoft.com/en-us/powershell/module/iscsi/connect-iscsitarget)
