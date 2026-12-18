@@ -13,3 +13,4 @@ dateCreated: 2026-01-16T18:05:28.796Z
 | Bereich       | Kurzbeschreibung           | Link |
 |---------------|----------------------------|------|
 | Kommunikation | Lync/SfB‑Hardware/Telefone | [Öffnen](./Hardware/Kommunikation) |
+| Windows ARM Hardware | x86-Emulation (Prism), ARM64-Check, lokale KI auf der NPU & Datenschutz | [Öffnen](./Hardware/windows-arm-hardware) |
