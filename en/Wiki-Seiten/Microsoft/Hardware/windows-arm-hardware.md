@@ -2,10 +2,10 @@
 title: Windows ARM Hardware
 description: Practical guide to Windows on ARM – x86/x64 emulation (Prism), identifying native ARM64 apps, local AI on the NPU with Microsoft tools, and privacy considerations for local models.
 published: true
-date: 2026-12-18T17:31:28.000Z
+date: 2026-12-18T17:49:46.669Z
 tags: windows, arm, arm64, snapdragon, npu, foundry-local, ai, privacy
 editor: markdown
-dateCreated: 2026-12-18T17:31:28.000Z
+dateCreated: 2026-12-18T17:36:00.126Z
 ---
 
 # Windows ARM Hardware
@@ -120,7 +120,7 @@ While many standard tools (e.g., Ollama) often fall back to the CPU or iGPU on W
    *(While generating responses, you can observe live load on the NPU in Task Manager.)*
 4. **Use as a local OpenAI-compatible server:**
    ```powershell
-   foundry service status
+   foundry status
    ```
    The displayed local endpoint (e.g., `http://127.0.0.1:5273/v1`) can be configured in tools like **Continue** (for VS Code) or **AnythingLLM**.
 
