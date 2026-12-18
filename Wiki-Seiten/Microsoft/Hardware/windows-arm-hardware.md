@@ -2,7 +2,7 @@
 title: Windows ARM Hardware
 description: Praxiswissen zu Windows on ARM – x86/x64-Emulation (Prism), Erkennung nativer ARM64-Apps, lokale KI auf der NPU mit Microsoft-Tools sowie Datenschutz bei lokalen Modellen.
 published: true
-date: 2026-12-18T17:39:47.664Z
+date: 2026-12-18T17:49:20.443Z
 tags: datenschutz, windows, arm, arm64, snapdragon, npu, foundry-local, ki
 editor: markdown
 dateCreated: 2026-12-18T17:35:50.945Z
@@ -120,7 +120,7 @@ Während viele Standard-Tools (z. B. Ollama) unter Windows on ARM häufig nur CP
    *(Im Task-Manager unter „NPU“ ist beim Generieren der Antworten direkt die Auslastung sichtbar.)*
 4. **Lokalen OpenAI-kompatiblen Server nutzen:**
    ```powershell
-   foundry service status
+   foundry status
    ```
    Die angezeigte lokale Adresse (z. B. `http://127.0.0.1:5273/v1`) lässt sich in Tools wie **Continue** (für VS Code) oder **AnythingLLM** als lokaler Endpunkt eintragen.
 
