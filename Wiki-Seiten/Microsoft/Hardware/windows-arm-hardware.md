@@ -2,7 +2,7 @@
 title: Windows ARM Hardware
 description: Praxiswissen zu Windows on ARM – x86/x64-Emulation (Prism), Erkennung nativer ARM64-Apps, lokale KI auf der NPU mit Microsoft-Tools sowie Datenschutz bei lokalen Modellen.
 published: true
-date: 2026-12-18T17:38:26.878Z
+date: 2026-12-18T17:39:47.664Z
 tags: datenschutz, windows, arm, arm64, snapdragon, npu, foundry-local, ki
 editor: markdown
 dateCreated: 2026-12-18T17:35:50.945Z
@@ -20,7 +20,7 @@ Diese Seite sammelt Praxiswissen, Hinweise und Anleitungen rund um **Windows-auf
 2. [Welche x86/x64-Apps laufen auf Windows ARM?](#welche-x86x64-apps-laufen-auf-windows-arm)
 3. [Native ARM64-Apps vs. emulierte Apps erkennen](#native-arm64-apps-vs-emulierte-apps-erkennen)
 4. [Lokale KI auf der NPU mit offiziellen Microsoft-Tools](#lokale-ki-auf-der-npu-mit-offiziellen-microsoft-tools)
-5. [Datenschutz & Modellauswahl bei lokalen KI-Modellen](#datenschutz-&-modellauswahl-bei-lokalen-ki-modellen)
+5. [Datenschutz & Modellauswahl bei lokalen KI-Modellen](#datenschutz-modellauswahl-bei-lokalen-ki-modellen)
 
 ---
 
