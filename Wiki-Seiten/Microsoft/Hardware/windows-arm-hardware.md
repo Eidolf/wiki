@@ -2,7 +2,7 @@
 title: Windows ARM Hardware
 description: Praxiswissen zu Windows on ARM – x86/x64-Emulation (Prism), Erkennung nativer ARM64-Apps, lokale KI auf der NPU mit Microsoft-Tools sowie Datenschutz bei lokalen Modellen.
 published: true
-date: 2026-12-18T17:49:20.443Z
+date: 2026-12-18T18:24:51.623Z
 tags: datenschutz, windows, arm, arm64, snapdragon, npu, foundry-local, ki
 editor: markdown
 dateCreated: 2026-12-18T17:35:50.945Z
@@ -127,7 +127,7 @@ Während viele Standard-Tools (z. B. Ollama) unter Windows on ARM häufig nur CP
 ### 3. Grafische Oberfläche: AI Toolkit für VS Code
 
 1. **Visual Studio Code** in der nativen **ARM64-Version** installieren.
-2. Im Erweiterungs-Tab **AI Toolkit for Visual Studio Code** (von Microsoft) installieren.
+2. Im Erweiterungs-Tab **Foundry Toolkit for Visual Studio Code** (von Microsoft) installieren.
 3. Das Toolkit in der linken Seitenleiste öffnen → **Models > Catalogs**.
 4. Bei **Model type** den Filter auf **`Local run w/ NPU`** setzen.
 5. Gewünschtes Modell herunterladen und über **Try in Playground** direkt lokal auf der NPU testen.
