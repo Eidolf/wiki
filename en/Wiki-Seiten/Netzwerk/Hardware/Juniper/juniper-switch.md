@@ -15,6 +15,52 @@ This page describes initial access, password recovery, VLANs and link aggregatio
 > Only perform on devices for which you have authorization. Rebooting interrupts network traffic. For a Virtual Chassis or a production switch, check the impact and maintenance window beforehand.
 {.is-warning}
 
+# Quick Reference: Important Junos CLI Commands
+
+A compact summary of the main modes, commands, and saving the configuration – full details are covered in the dedicated sections below.
+
+## CLI Modes and Switching
+
+| Prompt | Mode | Purpose | Switch / Exit |
+| --- | --- | --- | --- |
+| `%` | FreeBSD shell (root shell) | OS level (e.g., after logging in as `root`) | Run `cli` to enter Operational Mode (`>`) |
+| `>` | Operational Mode | Check status, diagnostics, reboot, upgrade | Run `configure` (or `edit`) for `#`; `start shell` for `%` |
+| `#` | Configuration Mode | Modify config (`set` / `delete`) | Run `exit` to step back (repeat until `>`); `top` jumps to root level |
+
+**Useful shortcuts in Configuration Mode (`#`):**
+- `up` – move up one configuration hierarchy level
+- `top` – jump directly to the top configuration level
+- `run <command>` – execute an operational command without leaving `#` (e.g., `run show interfaces terse`)
+
+## Applying and Permanently Saving the Configuration
+
+Unlike Cisco IOS (`write memory` / `copy run start`), Junos OS separates the **candidate configuration** (draft) from the **active configuration**. Running **`commit`** both **activates the change immediately and saves it persistently** across reboots.
+
+| Command (in `#` mode) | Effect |
+| --- | --- |
+| `show \| compare` | Shows uncommitted changes compared to the active configuration |
+| `commit check` | Validates syntax and logic without activating changes |
+| `commit` | **Activates and saves** the configuration persistently (survives reboots) |
+| `commit and-quit` | Same as `commit`, then returns directly to `>` |
+| `commit confirmed 5` | Applies changes temporarily for 5 minutes (auto-rollback without a second `commit`) |
+| `rollback 0` | Discards all uncommitted changes |
+| `rollback 1` | Loads the previous active configuration (requires a subsequent `commit`) |
+| `delete <path>` | Removes a configuration branch from the candidate config |
+
+> Without `commit`, changes are lost when exiting or rebooting. Wait for `commit complete` to confirm the configuration is active and persistently saved.
+{.is-info}
+
+## Common Operational Mode Commands (`>`)
+
+| Command | Purpose |
+| --- | --- |
+| `show version` | Display model, serial number, and Junos OS version |
+| `show configuration` | Show the active configuration (`\| display set` displays the corresponding `set` commands) |
+| `show interfaces terse` | Quick overview of all ports, link states, and IP addresses |
+| `show vlans` | Inspect VLANs and assigned interfaces |
+| `show log messages` | View system messages and error logs |
+| `request system reboot` | Perform a controlled reboot of the switch |
+
 # Connect Console
 
 On the **EX3400**, the RJ-45 console port and the separate Ethernet management port are located on the rear. Do not confuse them: the console port is serial and is not connected to a normal network card.
