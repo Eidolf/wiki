@@ -487,11 +487,12 @@ show interfaces terse | no-more
 show configuration interfaces | display inheritance | no-more
 show configuration vlans | display set | no-more
 show configuration chassis aggregated-devices | display set
+show configuration protocols rstp | display inheritance | no-more
 show ethernet-switching interfaces | no-more
 show lacp interfaces
 ```
 
-VLAN-Namen, IDs, bestehende `ae`-Interfaces, Interface-Ranges und geerbte Einstellungen prüfen. Die Beispiele setzen voraus, dass VLAN 1 `default` heißt, VLAN 10 als `DMZ` angelegt werden darf und `ae0` noch frei ist. Existieren diese IDs bereits unter anderen Namen, deren Namen verwenden; keine zweite VLAN-Definition mit derselben ID anlegen.
+VLAN-Namen, IDs, bestehende `ae`-Interfaces, Interface-Ranges und geerbte Einstellungen prüfen. Die Beispiele setzen voraus, dass VLAN 1 `default` heißt, VLAN 10 als `DMZ` angelegt werden darf und `ae0` noch frei ist. VLAN-Namen unterscheiden Groß- und Kleinschreibung: `Default` und `default` sind nicht identisch. Existieren diese IDs bereits unter anderen Namen, deren Namen verwenden; keine zweite VLAN-Definition mit derselben ID anlegen.
 
 Auf dem **Hyper-V-Host**, in einer administrativen PowerShell, den vorhandenen Modus prüfen:
 
@@ -541,6 +542,15 @@ set interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan 
 
 Für eine einzelne Buchse werden dieselben `unit 0 family ethernet-switching`-Einstellungen direkt unter ihrem Interfacenamen gesetzt. Ein Access-Port darf nicht zusätzlich `vlan members all` erhalten.
 
+Meldet `commit check`, dass ein zugewiesenes VLAN nicht existiert, den Namen unter `show vlans | display set` im Konfigurationsmodus mit der Mitgliedschaft vergleichen. Ist zum Beispiel versehentlich `Default` statt des vorhandenen `default` gesetzt, den falschen Eintrag gezielt entfernen und den richtigen setzen:
+
+```
+delete interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan members Default
+set interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan members default
+```
+
+Entsprechend für andere betroffene Interfaces oder `ae`-Interfaces vorgehen. Bei geerbten Einträgen die verantwortliche Range oder Gruppe anpassen; ein zusätzliches `set` allein entfernt die falsche Mitgliedschaft nicht.
+
 ## Variante A: Neunte und zehnte Buchse als LACP-LAG
 
 **Nicht zusammen mit Variante B anwenden.** Beide Kabel müssen zur selben logischen LACP-Gegenstelle führen. Geschwindigkeit und MTU müssen zusammenpassen.
@@ -566,6 +576,16 @@ set interfaces ae0 aggregated-ether-options lacp active
 set interfaces ae0 unit 0 family ethernet-switching interface-mode trunk
 set interfaces ae0 unit 0 family ethernet-switching vlan members all
 ```
+
+Bestehende RSTP-Einträge für die physischen LAG-Mitglieder nach Prüfung entfernen und RSTP auf dem Aggregat konfigurieren, wenn es dort benötigt wird. Das folgende Beispiel setzt voraus, dass beide physischen Einträge direkt vorhanden sind und RSTP auf `ae0` explizit eingerichtet werden soll:
+
+```
+delete protocols rstp interface ge-0/0/8
+delete protocols rstp interface ge-0/0/9
+set protocols rstp interface ae0
+```
+
+Die `delete`-Befehle nur für vorhandene direkte Einträge ausführen. Bei geerbten Einträgen die verantwortliche Gruppe anpassen. Ist bereits `interface all` konfiguriert, dessen Wirkung auf `ae0` prüfen statt es pauschal zu ersetzen oder zusätzlich einen Eintrag anzunehmen. RSTP-Optionen und Auswirkungen auf die bestehende Topologie vor Änderungen prüfen. Für weitere LAGs entsprechend deren Mitglieder und `ae`-Interfaces verwenden.
 
 `minimum-links 1` lässt das LAG bei Ausfall eines Mitglieds weiterlaufen. Der Partner muss LACP passend konfiguriert haben; ein aktiver Link allein beweist noch kein funktionierendes LAG. Eine einzelne Verbindung nutzt nicht automatisch die Summe beider Linkgeschwindigkeiten.
 
@@ -620,6 +640,7 @@ Im Konfigurationsmodus (`#`) die resultierende Interface-Konfiguration einschlie
 
 ```
 show interfaces | display inheritance | no-more
+show protocols rstp | display inheritance | no-more
 show | compare
 commit check
 commit confirmed 10

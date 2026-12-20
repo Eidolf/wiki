@@ -487,11 +487,12 @@ show interfaces terse | no-more
 show configuration interfaces | display inheritance | no-more
 show configuration vlans | display set | no-more
 show configuration chassis aggregated-devices | display set
+show configuration protocols rstp | display inheritance | no-more
 show ethernet-switching interfaces | no-more
 show lacp interfaces
 ```
 
-Check VLAN names, IDs, existing `ae` interfaces, interface ranges, and inherited settings. The examples assume VLAN 1 is named `default`, VLAN 10 can be created as `DMZ`, and `ae0` is unused. If these IDs already exist under other names, use those names; do not create a second VLAN definition with the same ID.
+Check VLAN names, IDs, existing `ae` interfaces, interface ranges, and inherited settings. The examples assume VLAN 1 is named `default`, VLAN 10 can be created as `DMZ`, and `ae0` is unused. VLAN names are case-sensitive: `Default` and `default` are not identical. If these IDs already exist under other names, use those names; do not create a second VLAN definition with the same ID.
 
 On the **Hyper-V host**, in an administrative PowerShell, check the existing mode:
 
@@ -541,6 +542,15 @@ set interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan 
 
 For an individual socket, set the same `unit 0 family ethernet-switching` options directly under its interface name. An access port must not additionally receive `vlan members all`.
 
+If `commit check` reports that an assigned VLAN does not exist, compare the name in the membership with `show vlans | display set` in configuration mode. For example, if `Default` was mistakenly set instead of the existing `default`, selectively remove the incorrect entry and set the correct one:
+
+```
+delete interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan members Default
+set interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan members default
+```
+
+Proceed similarly for other affected interfaces or `ae` interfaces. For inherited entries, adjust the responsible range or group; an additional `set` alone does not remove the incorrect membership.
+
 ## Variant A: Ninth and Tenth Sockets as a LACP LAG
 
 **Do not apply together with variant B.** Both cables must connect to the same logical LACP peer. Speed and MTU must match.
@@ -566,6 +576,16 @@ set interfaces ae0 aggregated-ether-options lacp active
 set interfaces ae0 unit 0 family ethernet-switching interface-mode trunk
 set interfaces ae0 unit 0 family ethernet-switching vlan members all
 ```
+
+After checking, remove existing RSTP entries for the physical LAG members and configure RSTP on the aggregate if needed. This example assumes that both physical entries exist directly and RSTP is to be explicitly configured on `ae0`:
+
+```
+delete protocols rstp interface ge-0/0/8
+delete protocols rstp interface ge-0/0/9
+set protocols rstp interface ae0
+```
+
+Run the `delete` commands only for direct entries that exist. For inherited entries, adjust the responsible group. If `interface all` is already configured, check its effect on `ae0` rather than replacing it indiscriminately or assuming an additional entry is needed. Check RSTP options and effects on the existing topology before making changes. For additional LAGs, use their respective members and `ae` interfaces.
 
 `minimum-links 1` keeps the LAG operational if one member fails. The peer must have matching LACP configuration; an active link alone does not prove the LAG works. A single connection does not automatically use the sum of both link speeds.
 
@@ -620,6 +640,7 @@ In configuration mode (`#`), check the resulting interface configuration, includ
 
 ```
 show interfaces | display inheritance | no-more
+show protocols rstp | display inheritance | no-more
 show | compare
 commit check
 commit confirmed 10
