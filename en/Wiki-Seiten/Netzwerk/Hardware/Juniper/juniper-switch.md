@@ -487,11 +487,12 @@ show interfaces terse | no-more
 show configuration interfaces | display inheritance | no-more
 show configuration vlans | display set | no-more
 show configuration chassis aggregated-devices | display set
-show ethernet-switching interfaces | no-more
+show configuration protocols rstp | display inheritance | no-more
+show vlans | no-more
 show lacp interfaces
 ```
 
-Check VLAN names, IDs, existing `ae` interfaces, interface ranges, and inherited settings. The examples assume VLAN 1 is named `default`, VLAN 10 can be created as `DMZ`, and `ae0` is unused. If these IDs already exist under other names, use those names; do not create a second VLAN definition with the same ID.
+Check VLAN names, IDs, existing `ae` interfaces, interface ranges, and inherited settings. The examples assume VLAN 1 is named `default`, VLAN 10 can be created as `DMZ`, and `ae0` is unused. VLAN names are case-sensitive: `Default` and `default` are not identical. If these IDs already exist under other names, use those names; do not create a second VLAN definition with the same ID.
 
 On the **Hyper-V host**, in an administrative PowerShell, check the existing mode:
 
@@ -541,6 +542,15 @@ set interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan 
 
 For an individual socket, set the same `unit 0 family ethernet-switching` options directly under its interface name. An access port must not additionally receive `vlan members all`.
 
+If `commit check` reports that an assigned VLAN does not exist, compare the name in the membership with `show vlans | display inheritance` in configuration mode, which also shows inherited definitions. For example, if `Default` was mistakenly set instead of the existing `default`, selectively remove the incorrect entry and set the correct one:
+
+```
+delete interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan members Default
+set interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan members default
+```
+
+Proceed similarly for other affected interfaces or `ae` interfaces. For inherited entries, adjust the responsible range or group; an additional `set` alone does not remove the incorrect membership.
+
 ## Variant A: Ninth and Tenth Sockets as a LACP LAG
 
 **Do not apply together with variant B.** Both cables must connect to the same logical LACP peer. Speed and MTU must match.
@@ -566,6 +576,16 @@ set interfaces ae0 aggregated-ether-options lacp active
 set interfaces ae0 unit 0 family ethernet-switching interface-mode trunk
 set interfaces ae0 unit 0 family ethernet-switching vlan members all
 ```
+
+After checking, remove existing RSTP entries for the physical LAG members and configure RSTP on the aggregate if needed. This example assumes that both physical entries exist directly and RSTP is to be explicitly configured on `ae0`:
+
+```
+delete protocols rstp interface ge-0/0/8
+delete protocols rstp interface ge-0/0/9
+set protocols rstp interface ae0
+```
+
+Run the `delete` commands only for direct entries that exist. For inherited entries, adjust the responsible group. If `interface all` is already configured, check its effect on `ae0` rather than replacing it indiscriminately or assuming an additional entry is needed. Check RSTP options and effects on the existing topology before making changes. For additional LAGs, use their respective members and `ae` interfaces.
 
 `minimum-links 1` keeps the LAG operational if one member fails. The peer must have matching LACP configuration; an active link alone does not prove the LAG works. A single connection does not automatically use the sum of both link speeds.
 
@@ -597,7 +617,18 @@ Get-VMNetworkAdapterVlan -ManagementOS
 Get-VMNetworkAdapterVlan -VMName "VM-Name"
 ```
 
-Replace `VM-Name` with the actual name. If the peer instead requires untagged data traffic on a trunk, deliberately align the native VLAN configuration: with ELS, `native-vlan-id` is directly under the physical interface or `ae0`, not under `family ethernet-switching`. Check ingress assignment and outgoing tagging against vendor documentation and a connectivity test; do not assume another switch vendor's behavior applies.
+Replace `VM-Name` with the actual name. With `OperationMode: Untagged`, Hyper-V sends traffic from that adapter over the uplink without a VLAN tag; without a native VLAN on the switch trunk, it cannot enter the intended VLAN there. Alternatively, configure the appropriate Hyper-V access VLAN on the virtual adapter so Hyper-V tags its uplink traffic. The choice must match the existing VLAN and firewall configuration.
+
+If untagged traffic should deliberately enter VLAN 1 (`default`) with **variant B**, and that VLAN is already allowed on the trunk, add the following to **both** independent SET ports in configuration mode:
+
+```
+set interfaces ge-0/0/8 native-vlan-id 1
+set interfaces ge-0/0/9 native-vlan-id 1
+```
+
+For **variant A**, configure the equivalent setting directly on `ae0` instead (`set interfaces ae0 native-vlan-id 1`), not on the LAG members. Use only the setting appropriate to the selected variant. With ELS, `native-vlan-id` is directly under the interface, not under `family ethernet-switching`. Align the native VLAN and allowed VLANs at both ends; verify ingress assignment and outgoing tagging against vendor documentation and a connectivity test.
+
+A successful ping between two VMs on the same host does not prove connectivity over the physical uplink. After the change, also test traffic between a VM and the physical LAN, as well as required tagged VLANs, and confirm only after successful tests as described below.
 
 `vlan members all` means **VLANs defined on the switch**, not automatically every ID from 1 through 4094. Additional VLANs must first be created. Example for an additional VLAN that is needed:
 
@@ -620,6 +651,7 @@ In configuration mode (`#`), check the resulting interface configuration, includ
 
 ```
 show interfaces | display inheritance | no-more
+show protocols rstp | display inheritance | no-more
 show | compare
 commit check
 commit confirmed 10
@@ -630,7 +662,6 @@ The switch automatically rolls back after ten minutes unless the change is confi
 
 ```
 show vlans | no-more
-show ethernet-switching interfaces | no-more
 show ethernet-switching table | no-more
 ```
 
