@@ -488,7 +488,7 @@ show configuration interfaces | display inheritance | no-more
 show configuration vlans | display set | no-more
 show configuration chassis aggregated-devices | display set
 show configuration protocols rstp | display inheritance | no-more
-show ethernet-switching interfaces | no-more
+show vlans | no-more
 show lacp interfaces
 ```
 
@@ -542,7 +542,7 @@ set interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan 
 
 Für eine einzelne Buchse werden dieselben `unit 0 family ethernet-switching`-Einstellungen direkt unter ihrem Interfacenamen gesetzt. Ein Access-Port darf nicht zusätzlich `vlan members all` erhalten.
 
-Meldet `commit check`, dass ein zugewiesenes VLAN nicht existiert, den Namen unter `show vlans | display set` im Konfigurationsmodus mit der Mitgliedschaft vergleichen. Ist zum Beispiel versehentlich `Default` statt des vorhandenen `default` gesetzt, den falschen Eintrag gezielt entfernen und den richtigen setzen:
+Meldet `commit check`, dass ein zugewiesenes VLAN nicht existiert, den Namen unter `show vlans | display inheritance` im Konfigurationsmodus mit der Mitgliedschaft vergleichen; so werden auch geerbte Definitionen sichtbar. Ist zum Beispiel versehentlich `Default` statt des vorhandenen `default` gesetzt, den falschen Eintrag gezielt entfernen und den richtigen setzen:
 
 ```
 delete interfaces interface-range LAN-ACCESS unit 0 family ethernet-switching vlan members Default
@@ -617,7 +617,18 @@ Get-VMNetworkAdapterVlan -ManagementOS
 Get-VMNetworkAdapterVlan -VMName "VM-Name"
 ```
 
-`VM-Name` durch den tatsächlichen Namen ersetzen. Benötigt die Gegenstelle stattdessen ungetaggten Datenverkehr auf einem Trunk, die Native-VLAN-Konfiguration bewusst abstimmen: Bei ELS steht `native-vlan-id` direkt unter dem physischen Interface beziehungsweise `ae0`, nicht unter `family ethernet-switching`. Eingangszuordnung und ausgehendes Tagging anhand der Herstellerdokumentation und eines Verbindungstests prüfen; nicht ungeprüft die Annahmen eines anderen Switchherstellers übernehmen.
+`VM-Name` durch den tatsächlichen Namen ersetzen. Bei `OperationMode: Untagged` sendet Hyper-V den Verkehr dieses Adapters ohne VLAN-Tag über den Uplink; ohne natives VLAN am Switch-Trunk kommt er dort nicht im gewünschten VLAN an. Alternativ kann am virtuellen Adapter das passende Hyper-V-Access-VLAN konfiguriert werden, sodass Hyper-V den Uplink-Verkehr taggt. Die Entscheidung muss zur bestehenden VLAN- und Firewall-Konfiguration passen.
+
+Soll bei **Variante B** ungetaggter Verkehr bewusst in VLAN 1 (`default`) gelangen, das bereits am Trunk zugelassen sein muss, auf **beiden** unabhängigen SET-Ports im Konfigurationsmodus ergänzen:
+
+```
+set interfaces ge-0/0/8 native-vlan-id 1
+set interfaces ge-0/0/9 native-vlan-id 1
+```
+
+Bei **Variante A** gehört die entsprechende Einstellung stattdessen direkt auf `ae0` (`set interfaces ae0 native-vlan-id 1`), nicht auf die LAG-Mitglieder. Nur die zur gewählten Variante passende Einstellung verwenden. Bei ELS steht `native-vlan-id` direkt unter dem Interface, nicht unter `family ethernet-switching`. Native VLAN und erlaubte VLANs an beiden Enden abstimmen; Eingangszuordnung und ausgehendes Tagging anhand der Herstellerdokumentation und eines Verbindungstests prüfen.
+
+Ein erfolgreicher Ping zwischen zwei VMs auf demselben Host belegt noch keine Verbindung über den physischen Uplink. Nach der Änderung auch Verkehr zwischen VM und physischem LAN sowie benötigte getaggte VLANs testen und wie unten beschrieben erst bei Erfolg bestätigen.
 
 `vlan members all` umfasst **die am Switch definierten VLANs**, nicht automatisch alle IDs von 1 bis 4094. Weitere VLANs müssen zuerst angelegt werden. Beispiel für ein zusätzlich benötigtes VLAN:
 
@@ -651,7 +662,6 @@ Der Switch rollt nach zehn Minuten automatisch zurück, wenn die Änderung nicht
 
 ```
 show vlans | no-more
-show ethernet-switching interfaces | no-more
 show ethernet-switching table | no-more
 ```
 
